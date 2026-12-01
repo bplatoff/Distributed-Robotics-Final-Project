@@ -9,18 +9,56 @@
 <div class="app">
 
   <header>
-    <h1>Capability-Based Coverage Control</h1>
+    <h1>Capability-Based Coverage Control
+      <button id="btn-info" class="info" aria-expanded="false"
+              aria-controls="info-panel" title="What do these numbers mean?">i</button>
+    </h1>
+
+    <div id="info-panel" class="info-panel" hidden>
+      <dl>
+        <dt>BC</dt>
+        <dd>Bhattacharyya coefficient, how much the two densities overlap:
+            0 when they share no area, 1 when they are identical. Computed on the
+            grid, not from the closed-form formula.</dd>
+        <dt>H</dt>
+        <dd>Total locational cost, <em>w<sub>A</sub>H<sub>A</sub> +
+            w<sub>B</sub>H<sub>B</sub></em>. Lower is better coverage.</dd>
+        <dt>H<sub>A</sub>, H<sub>B</sub></dt>
+        <dd>Per-capability cost: the squared distance from every point to the nearest
+            robot carrying that capability, weighted by that capability's density and
+            integrated over the environment.</dd>
+        <dt>&rho;</dt>
+        <dd>Coupling penalty &mdash; the headline metric. <em>H</em> divided by what
+            the same sensors achieve when each sits on its own single-capability robot,
+            starting from the same places. <strong>1 means sharing cost nothing;</strong>
+            1.5 means the team pays half again as much for co-locating its sensors.</dd>
+        <dt>&rho;<sub>A</sub>, &rho;<sub>B</sub></dt>
+        <dd>The same ratio per capability. A gap between them means the shared robots
+            favoured one capability over the other.</dd>
+        <dt>cov A, cov B</dt>
+        <dd>Covered mass fraction: the share of each density lying within the sensing
+            radius of a robot that carries it.</dd>
+        <dt>steps</dt>
+        <dd>Iterations until every robot moved less than the stopping tolerance.</dd>
+        <dt>allocation line</dt>
+        <dd>Which capability each shared robot ended up serving, and the effective
+            robot count per capability. At low overlap a shared robot commits to one
+            density rather than settling between the two, so a team can end up
+            lopsided &mdash; that is what <em>imbalance</em> counts.</dd>
+      </dl>
+    </div>
+
     <div class="readouts" id="readouts">
-      <div class="ro"><span class="k">BC</span><span class="v" id="ro-bc">—</span></div>
-      <div class="ro"><span class="k">H</span><span class="v" id="ro-h">—</span></div>
-      <div class="ro"><span class="k">H<sub>A</sub></span><span class="v" id="ro-ha">—</span></div>
-      <div class="ro"><span class="k">H<sub>B</sub></span><span class="v" id="ro-hb">—</span></div>
-      <div class="ro"><span class="k">&rho;</span><span class="v" id="ro-rho">—</span></div>
-      <div class="ro"><span class="k">&rho;<sub>A</sub></span><span class="v" id="ro-rhoa">—</span></div>
-      <div class="ro"><span class="k">&rho;<sub>B</sub></span><span class="v" id="ro-rhob">—</span></div>
-      <div class="ro"><span class="k">cov A</span><span class="v" id="ro-cova">—</span></div>
-      <div class="ro"><span class="k">cov B</span><span class="v" id="ro-covb">—</span></div>
-      <div class="ro"><span class="k">steps</span><span class="v" id="ro-steps">—</span></div>
+      <div class="ro" title="Bhattacharyya coefficient: density overlap, 0 = disjoint, 1 = identical"><span class="k">BC</span><span class="v" id="ro-bc">—</span></div>
+      <div class="ro" title="Total locational cost, w_A·H_A + w_B·H_B. Lower is better coverage."><span class="k">H</span><span class="v" id="ro-h">—</span></div>
+      <div class="ro" title="Locational cost for capability A alone"><span class="k">H<sub>A</sub></span><span class="v" id="ro-ha">—</span></div>
+      <div class="ro" title="Locational cost for capability B alone"><span class="k">H<sub>B</sub></span><span class="v" id="ro-hb">—</span></div>
+      <div class="ro" title="Coupling penalty: cost relative to dedicated single-capability robots. 1 = sharing cost nothing."><span class="k">&rho;</span><span class="v" id="ro-rho">—</span></div>
+      <div class="ro" title="Coupling penalty for capability A"><span class="k">&rho;<sub>A</sub></span><span class="v" id="ro-rhoa">—</span></div>
+      <div class="ro" title="Coupling penalty for capability B"><span class="k">&rho;<sub>B</sub></span><span class="v" id="ro-rhob">—</span></div>
+      <div class="ro" title="Fraction of density A within the sensing radius of a robot carrying A"><span class="k">cov A</span><span class="v" id="ro-cova">—</span></div>
+      <div class="ro" title="Fraction of density B within the sensing radius of a robot carrying B"><span class="k">cov B</span><span class="v" id="ro-covb">—</span></div>
+      <div class="ro" title="Iterations until every robot moved less than the tolerance"><span class="k">steps</span><span class="v" id="ro-steps">—</span></div>
     </div>
   </header>
 

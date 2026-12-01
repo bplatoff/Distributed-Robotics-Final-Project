@@ -52,8 +52,24 @@ const ctx = stage.getContext('2d');
 const costCanvas = $('costs');
 const cctx = costCanvas.getContext('2d');
 
-// world (0..1, y up) <-> canvas pixels (y down)
-const SZ = () => stage.width;
+/* The canvas is sized by CSS from the available viewport height, so its backing store
+ * has to follow. Matching it to the displayed size (times the device pixel ratio) keeps
+ * the drawing crisp at any window size; everything below then works in CSS pixels. */
+function fitCanvases() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  for (const [el, g] of [[stage, ctx], [costCanvas, cctx]]) {
+    const w = el.clientWidth, h = el.clientHeight;
+    if (!w || !h) continue;
+    el.width = Math.round(w * dpr);
+    el.height = Math.round(h * dpr);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  draw();
+  drawCosts();
+}
+
+// world (0..1, y up) <-> canvas CSS pixels (y down)
+const SZ = () => stage.clientWidth;
 const toPx = ([x, y]) => [x * SZ(), (1 - y) * SZ()];
 const toWorld = (px, py) => [
   Math.min(1, Math.max(0, px / SZ())),
@@ -242,7 +258,8 @@ function teamTypes() {
 }
 
 function drawCosts() {
-  const w = costCanvas.width, h = costCanvas.height;
+  const w = costCanvas.clientWidth, h = costCanvas.clientHeight;
+  if (!w || !h) return;
   cctx.clearRect(0, 0, w, h);
   if (!run) return;
   const series = [
@@ -303,7 +320,7 @@ function refreshDensity(delay = 0) {
       const body = await api('/api/density', {
         family: S.family, center_a: S.center_a, center_b: S.center_b,
         sigma_a: S.sigma_a, sigma_b: S.sigma_b, poi: S.poi,
-        grid_n: S.grid_n, px: 560,
+        grid_n: S.grid_n, px: Math.max(160, Math.round(SZ() * 2)),
       });
       const img = new Image();
       img.onload = () => { densityImg = img; draw(); };
@@ -410,16 +427,14 @@ function hit(px, py) {
 
 stage.addEventListener('pointerdown', (e) => {
   const r = stage.getBoundingClientRect();
-  const px = (e.clientX - r.left) * stage.width / r.width;
-  const py = (e.clientY - r.top) * stage.height / r.height;
+  const px = e.clientX - r.left, py = e.clientY - r.top;
   drag = hit(px, py);
   if (drag) { stage.setPointerCapture(e.pointerId); stop(); }
 });
 
 stage.addEventListener('pointermove', (e) => {
   const r = stage.getBoundingClientRect();
-  const px = (e.clientX - r.left) * stage.width / r.width;
-  const py = (e.clientY - r.top) * stage.height / r.height;
+  const px = e.clientX - r.left, py = e.clientY - r.top;
   if (!drag) { stage.style.cursor = hit(px, py) ? 'grab' : 'default'; return; }
   stage.style.cursor = 'grabbing';
   const w = toWorld(px, py);
@@ -536,6 +551,27 @@ function init() {
   document.querySelectorAll('#show_vor_a,#show_vor_b,#show_paths,#show_centroids,#show_sensing,#show_home')
     .forEach((c) => c.addEventListener('change', draw));
 
+  const info = $('btn-info'), panel = $('info-panel');
+  info.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = panel.hidden;
+    panel.hidden = !open;
+    info.setAttribute('aria-expanded', String(open));
+  });
+  document.addEventListener('click', (e) => {
+    if (!panel.hidden && !panel.contains(e.target) && e.target !== info) {
+      panel.hidden = true;
+      info.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !panel.hidden) {
+      panel.hidden = true;
+      info.setAttribute('aria-expanded', 'false');
+    }
+  });
+
   $('btn-run').addEventListener('click', () => simulate());
   $('btn-play').addEventListener('click', () => {
     if (playing) stop();
@@ -586,9 +622,16 @@ function syncFromState() {
 
 let presetsById = {};
 
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { fitCanvases(); refreshDensity(0); }, 120);
+});
+
 (async function main() {
   init();
   syncFamilyUI();
+  fitCanvases();
   try {
     cfg = await api('/api/config');
     document.documentElement.style.setProperty('--cap-a', cfg.colors.A);
