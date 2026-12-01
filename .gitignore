@@ -1,0 +1,45 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+build/
+dist/
+
+# Simulation output.
+#
+# The result tables are committed: together they are 0.7 MB, they are the record
+# behind every number in the paper, and keeping them means a fresh clone can rebuild
+# the figures, tables and derived numbers -- and so compile the paper -- without
+# re-running the experiments.
+#
+# Trajectories are not: 1.3 MB of intermediates that feed only Figures 4 and 10a and
+# regenerate in minutes. The pattern is recursive, since results/*.npz would not match
+# the nested results/trajectories/ path.
+results/**/*.npz
+results/*.npz
+results/*.log
+
+# Generated figures. The paper reads these from ../figures, so a clone needs
+# `python scripts/make_figures.py --all` (or a force-added set) before it builds.
+figures/**/*.png
+figures/**/*.pdf
+figures/**/*.mp4
+figures/**/*.gif
+
+# Third-party reference PDFs: see references/README.md for what belongs there.
+references/*.pdf
+
+# LaTeX build artifacts
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.bbl
+paper/*.blg
+paper/*.pdf
+paper/*.synctex.gz
+paper/*.fdb_latexmk
+paper/*.fls
+
+# macOS
+.DS_Store
