@@ -346,8 +346,9 @@ async function simulate() {
     S.positions = run.start;
     showMetrics();
     draw(); drawCosts();
-    status(run.converged ? `converged in ${run.steps} steps`
-                         : `hit the iteration cap at ${run.steps} steps`);
+    // The step count is in the banner; only the failure case needs saying.
+    status(run.converged ? '' : `did not converge — hit the ${S.max_iter} iteration cap`,
+           !run.converged);
     play(true);
   } catch (e) {
     status(e.message, true);
@@ -482,8 +483,13 @@ function status(msg, isError = false) {
 
 function syncFamilyUI() {
   const f2 = S.family === 2;
-  $('row-sigma_b').hidden = f2;
-  $('bc-presets').hidden = f2;
+  // sigma_B and the BC presets describe a pair of Gaussians, so they mean nothing in
+  // family 2. Greyed rather than hidden: removing them would change the column
+  // heights and reflow the panel every time the family changes.
+  $('row-sigma_b').classList.toggle('is-disabled', f2);
+  $('sigma_b').disabled = f2;
+  $('bc-presets').classList.toggle('is-disabled', f2);
+  document.querySelectorAll('#bc-presets button').forEach((b) => { b.disabled = f2; });
   $('family2-note').hidden = !f2;
 }
 

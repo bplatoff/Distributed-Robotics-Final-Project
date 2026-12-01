@@ -163,7 +163,8 @@ button:disabled { opacity: .45; cursor: default; }
    the panel opens anchored to the same corner the button reads as sitting in the
    panel's top-right corner. */
 button.info {
-  position: absolute; top: 6px; right: 6px; z-index: 40;
+  position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+  z-index: 40;
   width: 20px; height: 20px; flex: 0 0 auto;
   border-radius: 50%; border: 1px solid var(--ink-3);
   background: #fff; color: var(--ink-2);
@@ -174,12 +175,13 @@ button.info:hover, button.info[aria-expanded="true"] {
   border-color: var(--accent); color: var(--accent); background: #f2f6fd;
 }
 
-/* Anchored to the banner's own top-right corner, so the info button sits in the
-   corner of the opened window. Overlaid rather than inserted: pushing the layout down
-   would put the cost panel back below the fold. */
+/* Flush with the banner's top and right edges. The containing block is the banner's
+   padding box, which is inset from its border box by the 1px border only -- not by the
+   padding -- so -1px is what lines the two up. Overlaid rather than inserted: pushing
+   the layout down would put the cost panel back below the fold. */
 .info-panel {
   position: absolute; z-index: 30;
-  top: 0; right: 0; width: min(780px, calc(100vw - 48px));
+  top: -1px; right: -1px; width: min(780px, calc(100vw - 48px));
   text-align: left; cursor: default;
   border: 1px solid var(--line); border-radius: 8px;
   background: #fff; padding: 14px 18px;
@@ -191,3 +193,8 @@ button.info:hover, button.info[aria-expanded="true"] {
 .info-panel dt { font-weight: 600; color: var(--ink); text-align: right; }
 .info-panel dd { margin: 0; color: var(--ink-2); line-height: 1.45; }
 .info-panel em { font-style: normal; font-family: ui-serif, Georgia, serif; }
+
+/* --- inapplicable controls ------------------------------------------------ */
+.row.is-disabled, .bc-presets.is-disabled { opacity: .40; }
+.row.is-disabled input, .bc-presets.is-disabled button { pointer-events: none; }
+.bc-presets.is-disabled button { cursor: default; }
