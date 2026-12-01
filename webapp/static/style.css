@@ -41,22 +41,24 @@ header h1 {
 
 /* --- readouts strip ------------------------------------------------------- */
 .readouts {
-  display: flex; flex-wrap: nowrap; gap: 2px; position: relative;
+  display: flex; flex-wrap: nowrap; align-items: stretch; gap: 2px;
+  position: relative;                      /* anchors the info panel */
   border: 1px solid var(--line); border-radius: 8px;
-  padding: 5px; background: var(--panel);
+  padding: 5px 5px 5px 5px; background: var(--panel);
 }
 .ro {
   display: flex; flex-direction: column; align-items: center;
   min-width: 0; flex: 1; padding: 2px 4px; cursor: help;
 }
+.ro:last-of-type { margin-right: 20px; }   /* room for the info button */
 .ro .k { font-size: 10px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
 .ro .v { font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; }
 
 /* --- layout --------------------------------------------------------------- */
 main {
   flex: 1 1 auto; min-height: 0;
-  display: grid; grid-template-columns: var(--stage-w) 272px;
-  gap: 16px; align-items: stretch; justify-content: start;
+  display: grid; grid-template-columns: var(--stage-w) minmax(0, 1fr);
+  gap: 16px; align-items: start;
 }
 /* Vertical budget outside the square canvas: header, playback bar, allocation line,
    cost panel and footnote. The canvas is square, so this caps its width too. */
@@ -91,17 +93,22 @@ main {
 .footnote { font-size: 10.5px; color: var(--ink-3); margin: 6px 0 0; line-height: 1.35; flex: 0 0 auto; }
 
 /* --- control panel -------------------------------------------------------- */
-.panel { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; padding-right: 2px; }
-fieldset, details {
+/* Flow the controls into however many ~250px columns fit the remaining width. With
+   break-inside: avoid no fieldset is ever split across a column boundary, so the whole
+   panel fits without a scrollbar. */
+.panel {
+  columns: 250px; column-gap: 10px;
+  min-height: 0; overflow: visible;
+}
+.panel > fieldset { break-inside: avoid; -webkit-column-break-inside: avoid; margin-bottom: 10px; }
+fieldset {
   border: 1px solid var(--line); border-radius: 8px;
   padding: 10px 12px; margin: 0; background: var(--panel);
 }
-legend, summary {
+legend {
   font-size: 11px; font-weight: 600; color: var(--ink-2);
   text-transform: uppercase; letter-spacing: .05em; padding: 0 4px;
 }
-summary { cursor: pointer; list-style-position: outside; }
-details[open] summary { margin-bottom: 8px; }
 
 .row { display: flex; align-items: center; gap: 8px; margin: 7px 0; }
 .row > span:first-child { flex: 0 0 62px; color: var(--ink-2); }
@@ -152,26 +159,34 @@ button:disabled { opacity: .45; cursor: default; }
 .status.error { color: #b3261e; }
 
 /* --- info panel ----------------------------------------------------------- */
+/* The button lives at the right end of the banner and stays above the panel, so when
+   the panel opens anchored to the same corner the button reads as sitting in the
+   panel's top-right corner. */
 button.info {
-  width: 17px; height: 17px; flex: 0 0 auto;
+  position: absolute; top: 6px; right: 6px; z-index: 40;
+  width: 20px; height: 20px; flex: 0 0 auto;
   border-radius: 50%; border: 1px solid var(--ink-3);
   background: #fff; color: var(--ink-2);
-  font: 600 10px/1 ui-serif, Georgia, serif; font-style: italic;
+  font: 600 11px/1 ui-serif, Georgia, serif; font-style: italic;
   cursor: pointer; padding: 0;
 }
 button.info:hover, button.info[aria-expanded="true"] {
   border-color: var(--accent); color: var(--accent); background: #f2f6fd;
 }
 
-/* Overlaid rather than inserted: opening it must not push the cost panel below the
-   fold, which is the whole point of the one-viewport layout. */
+/* Anchored to the banner's own top-right corner, so the info button sits in the
+   corner of the opened window. Overlaid rather than inserted: pushing the layout down
+   would put the cost panel back below the fold. */
 .info-panel {
-  position: absolute; z-index: 30; top: 24px; left: 0; right: 0;
+  position: absolute; z-index: 30;
+  top: 0; right: 0; width: min(780px, calc(100vw - 48px));
+  text-align: left; cursor: default;
   border: 1px solid var(--line); border-radius: 8px;
-  background: #fff; padding: 12px 16px;
-  max-height: 70vh; overflow-y: auto;
-  box-shadow: 0 6px 24px rgba(11, 11, 11, .13);
+  background: #fff; padding: 14px 18px;
+  max-height: 78vh; overflow-y: auto;
+  box-shadow: 0 8px 28px rgba(11, 11, 11, .16);
 }
+.info-panel dl > dd:first-of-type, .info-panel dl > dt:first-of-type { padding-top: 2px; }
 .info-panel dl { margin: 0; display: grid; grid-template-columns: 92px 1fr; gap: 4px 12px; }
 .info-panel dt { font-weight: 600; color: var(--ink); text-align: right; }
 .info-panel dd { margin: 0; color: var(--ink-2); line-height: 1.45; }

@@ -9,12 +9,23 @@
 <div class="app">
 
   <header>
-    <h1>Capability-Based Coverage Control
+    <h1>Capability-Based Coverage Control</h1>
+
+    <div class="readouts" id="readouts">
+      <div class="ro" title="Bhattacharyya coefficient: density overlap, 0 = disjoint, 1 = identical"><span class="k">BC</span><span class="v" id="ro-bc">—</span></div>
+      <div class="ro" title="Total locational cost, w_A·H_A + w_B·H_B. Lower is better coverage."><span class="k">H</span><span class="v" id="ro-h">—</span></div>
+      <div class="ro" title="Locational cost for capability A alone"><span class="k">H<sub>A</sub></span><span class="v" id="ro-ha">—</span></div>
+      <div class="ro" title="Locational cost for capability B alone"><span class="k">H<sub>B</sub></span><span class="v" id="ro-hb">—</span></div>
+      <div class="ro" title="Coupling penalty: cost relative to dedicated single-capability robots. 1 = sharing cost nothing."><span class="k">&rho;</span><span class="v" id="ro-rho">—</span></div>
+      <div class="ro" title="Coupling penalty for capability A"><span class="k">&rho;<sub>A</sub></span><span class="v" id="ro-rhoa">—</span></div>
+      <div class="ro" title="Coupling penalty for capability B"><span class="k">&rho;<sub>B</sub></span><span class="v" id="ro-rhob">—</span></div>
+      <div class="ro" title="Fraction of density A within the sensing radius of a robot carrying A"><span class="k">cov A</span><span class="v" id="ro-cova">—</span></div>
+      <div class="ro" title="Fraction of density B within the sensing radius of a robot carrying B"><span class="k">cov B</span><span class="v" id="ro-covb">—</span></div>
+      <div class="ro" title="Iterations until every robot moved less than the tolerance"><span class="k">steps</span><span class="v" id="ro-steps">—</span></div>
       <button id="btn-info" class="info" aria-expanded="false"
               aria-controls="info-panel" title="What do these numbers mean?">i</button>
-    </h1>
 
-    <div id="info-panel" class="info-panel" hidden>
+      <div id="info-panel" class="info-panel" hidden>
       <dl>
         <dt>BC</dt>
         <dd>Bhattacharyya coefficient, how much the two densities overlap:
@@ -46,20 +57,10 @@
             density rather than settling between the two, so a team can end up
             lopsided &mdash; that is what <em>imbalance</em> counts.</dd>
       </dl>
+      </div>
     </div>
 
-    <div class="readouts" id="readouts">
-      <div class="ro" title="Bhattacharyya coefficient: density overlap, 0 = disjoint, 1 = identical"><span class="k">BC</span><span class="v" id="ro-bc">—</span></div>
-      <div class="ro" title="Total locational cost, w_A·H_A + w_B·H_B. Lower is better coverage."><span class="k">H</span><span class="v" id="ro-h">—</span></div>
-      <div class="ro" title="Locational cost for capability A alone"><span class="k">H<sub>A</sub></span><span class="v" id="ro-ha">—</span></div>
-      <div class="ro" title="Locational cost for capability B alone"><span class="k">H<sub>B</sub></span><span class="v" id="ro-hb">—</span></div>
-      <div class="ro" title="Coupling penalty: cost relative to dedicated single-capability robots. 1 = sharing cost nothing."><span class="k">&rho;</span><span class="v" id="ro-rho">—</span></div>
-      <div class="ro" title="Coupling penalty for capability A"><span class="k">&rho;<sub>A</sub></span><span class="v" id="ro-rhoa">—</span></div>
-      <div class="ro" title="Coupling penalty for capability B"><span class="k">&rho;<sub>B</sub></span><span class="v" id="ro-rhob">—</span></div>
-      <div class="ro" title="Fraction of density A within the sensing radius of a robot carrying A"><span class="k">cov A</span><span class="v" id="ro-cova">—</span></div>
-      <div class="ro" title="Fraction of density B within the sensing radius of a robot carrying B"><span class="k">cov B</span><span class="v" id="ro-covb">—</span></div>
-      <div class="ro" title="Iterations until every robot moved less than the tolerance"><span class="k">steps</span><span class="v" id="ro-steps">—</span></div>
-    </div>
+
   </header>
 
   <main>
@@ -170,8 +171,8 @@
         <label class="check"><input type="checkbox" id="show_home" checked> home base</label>
       </fieldset>
 
-      <details>
-        <summary>Controller &amp; integration</summary>
+      <fieldset>
+        <legend>Controller &amp; integration</legend>
         <label class="row"><span>Law</span>
           <select id="law">
             <option value="centroid">centroid (monotone)</option>
@@ -199,7 +200,7 @@
           <output id="out-sensing_radius">0.10</output>
         </label>
         <label class="check"><input type="checkbox" id="compute_rho" checked> compute ρ (runs the paired reference)</label>
-      </details>
+      </fieldset>
 
       <p class="status" id="status"></p>
     </aside>
