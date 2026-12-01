@@ -72,7 +72,16 @@ function sizeStage() {
     const m = getComputedStyle(child);
     used += child.offsetHeight + parseFloat(m.marginTop) + parseFloat(m.marginBottom);
   }
-  const avail = window.innerHeight - used - 4;          // 4px of breathing room
+  /* A fieldset's block-start border is painted through the middle of its legend, so a
+   * panel's visible top line sits half a legend-height below its box top. The canvas
+   * border sits at its box top. Nudge the canvas down by that half-height so the three
+   * panel tops line up on their *lines* rather than their boxes, and take the same
+   * amount off the canvas so nothing below it is pushed out of view. */
+  const legend = document.querySelector('.panel > fieldset > legend');
+  const offset = legend ? Math.round(legend.getBoundingClientRect().height / 2) : 0;
+  wrap.style.marginTop = offset + 'px';
+
+  const avail = window.innerHeight - used - offset - 4;   // 4px of breathing room
   const size = Math.max(260, Math.min(560, Math.floor(avail)));
   document.documentElement.style.setProperty('--stage-w', size + 'px');
 }
