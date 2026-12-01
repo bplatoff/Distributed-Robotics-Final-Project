@@ -1,0 +1,129 @@
+\section{Discussion}
+
+\subsection{When Capability Sharing Helps and When It Hurts}
+The results support a rule with two branches, and which branch applies depends on what
+is being held fixed.
+
+\emph{Under a fixed sensor budget, co-locating sensors always costs coverage below
+$\BC = \CrossoverBC$.} The penalty rises monotonically with the number of shared robots
+at every overlap level, and reaches one only as the densities become identical. Sharing
+is therefore not a free way to reduce robot count: it is a trade whose price falls with
+overlap and reaches zero only in the limit.
+
+\emph{Under a fixed robot count, adding a second sensor to an existing robot always
+helps.} There is no configuration in which the upgrade costs anything, which is
+unsurprising --- the extra sensor cannot reduce the information available --- but the
+size of the gain depends strongly on overlap, from almost nothing at $\BC \approx 0$ to
+a $45$ percent cost reduction at $\BC = 1$.
+
+The mechanism behind both branches is the same, and it is not the positional compromise
+the study anticipated. At low overlap a shared robot does not settle between the two
+densities; it commits to one. The team's effective strength for each capability is then
+its dedicated carriers plus whichever shared robots happen to have chosen it, so a
+fixed-budget team of six AB robots behaves like two teams of three rather than one team
+of six, and the penalty is close to what halving a homogeneous team would cost. The
+same fact explains the fixed-count branch: a shared robot that has committed to A sits
+far from B's mass and owns almost none of it, so its second sensor contributes little
+until the densities draw together.
+
+What makes the low-overlap case worse than a clean halving is that the commitment is a
+local-minimum choice rather than a designed allocation. In
+\ImbalanceFractionZeroBC{} of deployments at $\BC \approx 0$ the shared robots divide
+unevenly, leaving one capability short, and it is this that lets the
+allocate-then-cover baseline --- which splits evenly by construction --- outperform the
+joint controller there despite discarding a sensor per shared robot.
+
+\paragraph*{What the overlap measure does and does not capture}
+$\BC$ integrates $\sqrt{\phi_A \phi_B}$, which asks whether the two densities place
+mass in the same locations. The coupling penalty asks a different question: how much
+serving one capability costs on the other. The two coincide when both densities are
+similarly shaped and come apart when one is diffuse. In family 2 at $\sigma = 0.05$ the
+pointwise co-occurrence really is low, yet a robot covers the search density about
+equally well from anywhere, so there is little to trade off and the penalty stays near
+one.
+
+% NOTE: this also tempers the E3 null result -- worth keeping in the final prose.
+This also puts a caveat on the dispersion result of Section~\ref{sec:results-dispersion}. Within
+family 1 both densities share a single $\sigma$ and the separation satisfies
+$d = \sigma\sqrt{-8\ln \BC}$, so holding $\BC$ fixed while varying $\sigma$ rescales the
+whole configuration uniformly about the centre of $\Q$. Cost and reference then scale
+together as the square of length and $\rho$ is invariant almost by construction, up to
+the boundary of $\Q$ and the home base, which do not rescale --- which is the residual
+of \DispersionSpread{} that E3 actually measures. The right reading of E3 is therefore
+not that dispersion is irrelevant, but that dispersion applied \emph{symmetrically} to
+both densities is. Family 2 breaks that symmetry, giving the two densities very
+different dispersions, and that is where $\BC$ stops predicting.
+
+\subsection{Implications for Team Design}
+Given a fixed number of sensors, six two-sensor robots stay within ten percent of
+twelve one-sensor robots only for \WithinTenPercentBC. Below that, buying robots beats
+buying sensors.
+For the nested case the design question is how much of the team must carry the scarce
+sensor. With only two AB robots the covered mass for B is \NestedCoveredBTwo{} against
+\NestedCoveredATwo{} for A, and B does not reach parity with A in coupling penalty
+until \NestedAbForParity{} of the twelve robots carry it. A capability carried only by
+dual-sensor robots needs roughly a third of the team before it is covered comparably to
+one that every robot can serve.
+
+\subsection{Comparison With Santos \emph{et al.}}
+The formulations differ, as set out in Section~\ref{sec:formulation-relation}, so the
+comparison is between problem settings and findings rather than between numbers.
+
+The qualitative agreement is close. Reference~\cite{santos2018coverage} reports that as
+their regularizer $\sigma$ is reduced, robots sharing a sensor configuration crowd
+together and the coordinated character of the coverage breaks down; and that under the
+coordination cost alone a robot carrying sensor $j$ can be stranded in low-$\phi_j$
+territory by Delaunay neighbours that do not carry $j$. Both are symptoms of a single
+tessellation having to serve several objectives at once. The per-capability partition
+removes them structurally rather than by tuning: carriers of $k$ are partitioned only
+against each other, so no robot is blocked by one that does not share its sensor, and
+no regularizer is needed. The price is that the formulation only applies when the
+sensors' importances can be kept as separate objectives instead of being composed.
+
+Their experiments also find that their teams settle into configurations in which robots
+specialize toward the densities they carry, which is consistent with the discrete
+allocation reported here in Section~\ref{sec:results-sharing}. What that work does not
+report, and what this study adds, is the cost of that specialization. Reference
+\cite{santos2018coverage} compares its controller against a heterogeneous Lloyd baseline
+on four fixed sensor configurations and reports the total cost of each; it does not vary
+how many sensors are co-located, does not relate the outcome to any property of the
+densities, and has no reference against which a cost of $0.53$ rather than $0.67$ can be
+read as a coverage loss. The contributions here are the sharing sweeps under a fixed
+sensor budget and a fixed robot count, the Bhattacharyya coefficient as a scalar
+predictor together with the demonstration that it does not transfer across density
+families, the dispersion control, the paired homogeneous reference that makes the
+coupling penalty a meaningful ratio, and the identification of the allocation mechanism
+and its consequence for the allocate-then-cover comparison.
+
+One caveat on this comparison: the configurations in~\cite{santos2018coverage} are
+six-robot Robotarium runs on a $120 \times 70$~cm arena with composed densities and
+$\sigma = 0.9$, while the results here are simulated on the unit square with
+per-capability partitions, so final configurations are not directly superimposable and
+no attempt is made to match them numerically.
+
+\subsection{Limitations}
+\begin{itemize}
+  \item Two capabilities with equal weights only.
+  \item Known, static densities from two families only. The evidence that $\BC$ does
+    not transfer between families rests on a single alternative pair, and a
+    deliberately extreme one: family 2 sets a concentrated density against an
+    essentially uniform one. That is enough to establish that two pairs sharing a value
+    of $\BC$ can carry materially different coupling penalties, but it does not measure
+    how often, or by how much, $\BC$ misleads across a realistic population of density
+    pairs. Settling that needs a shape family that interpolates between the two
+    regimes, which is left to future work.
+  \item A convex environment with no obstacles.
+  \item The controller reaches local minima, so all results are averages over ten runs
+    rather than global optima. The scatter this induces is the floor against which
+    differences must be judged: mixed teams at $\BC = 1$, where sharing provably costs
+    nothing, still scatter by three to five percent. That scatter is bimodal rather
+    than diffuse --- a run either finds the co-located configuration and reaches
+    $\rho \approx 1$, or misses it and pays about eight percent --- which suggests the
+    floor could be removed by a better initialization rather than by more runs.
+  \item At $\sigma = 0.15$ the Gaussians are measurably truncated by $\Q$, so the
+    grid-computed $\BC$ exceeds the closed-form target by up to five percent; grid
+    values are reported throughout. The same truncation makes $\BC \approx 0$
+    unreachable at that width, which is why the dispersion sweep uses only
+    $\BC \in \{0.25, 0.75\}$.
+  \item All sensors of one type have equal quality and no range limit in the cost.
+\end{itemize}

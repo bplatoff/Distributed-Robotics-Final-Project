@@ -1,0 +1,55 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+This study implemented capability-based coverage control with one Voronoi partition per
+sensing capability and measured what it costs to carry two sensors on one robot instead
+of two, as a function of how much the two capabilities' importance densities overlap.
+
+The four questions are answered as follows. \textbf{Q1:} under a fixed sensor budget,
+concentrating six A sensors and six B sensors onto six dual-sensor robots instead of
+twelve single-sensor robots costs a factor of \PenaltyAtZeroBC{} in locational cost
+when the densities are disjoint. \textbf{Q2:} that penalty falls monotonically as the
+densities converge and reaches one only at $\BC = \CrossoverBC$, with six dual-sensor
+robots staying within ten percent of twelve single-sensor robots for
+\WithinTenPercentBC. \textbf{Q3:} no --- with overlap held fixed, changing the density
+width from $0.05$ to $0.15$ moves the penalty by at most \DispersionSpread{}, against a
+within-condition standard deviation of \DispersionSD{}; but this holds for dispersion
+applied symmetrically to both densities, which is the only kind the design varies.
+\textbf{Q4:} the capability carried only by dual-sensor robots is covered worse, and
+needs \NestedAbForParity{} of the twelve robots to carry it before it reaches parity
+with the capability every robot can serve.
+
+The main finding is that the Bhattacharyya coefficient predicts the cost of capability
+sharing well \emph{within} a density family but is not a sufficient statistic for it
+across families. At $\BC = 0.20$ the monitor-and-search pair pays \FamilyTwoGapMax{}
+less than two Gaussians at the same overlap, \FamilyTwoGapPctRange{} of the penalty's
+full range, and the two agree only as $\BC$ approaches one, where agreement is forced.
+The quantity that actually governs the penalty is how much of a capability's mass a
+shared robot can still claim from wherever it settles; $\BC$ captures that only when
+the two densities are similarly dispersed.
+
+The secondary finding concerns how the controller resolves separated densities. It does
+not position shared robots between them. Each shared robot commits to one, so the team
+produces a discrete allocation of its shared robots to capabilities --- and because that
+allocation is a local-minimum choice rather than a designed one, it comes out unbalanced
+in \ImbalanceFractionZeroBC{} of deployments. This is what allows a simple
+allocate-then-cover baseline to beat the joint controller at low overlap, reversing the
+comparison that E5 was designed to make. The same mechanism appears at full overlap in a
+benign form: a mixed team reaches $\rho = 1$ exactly when it finds the configuration
+that co-locates each single-capability pair, which it does in \ColocatedFraction{} runs.
+
+Taken together these suggest the controller's weakness is not the gradient but the
+allocation it stumbles into. A method that chose the assignment of shared robots to
+capabilities deliberately, and then ran the per-capability controller, would remove both
+the unbalanced minima at low overlap and the residual scatter at full overlap.
+
+\paragraph*{Future work}
+Per-robot sensor quality following \cite{pierson2017adapting}; robot classes with
+different operating times that must return to the home base, as in persistent
+coverage~\cite{smith2012persistent}; a third capability (seven robot types and three
+pairwise overlap values); unequal capability weights; a dispersion sweep with
+independent widths for the two densities, which would test Q3 in the asymmetric case the
+present design cannot reach; a shape family interpolating between the two density
+families, to measure how often $\BC$ misleads rather than only that it can; and an
+explicit allocation step to remove the unbalanced local minima identified in
+Section~\ref{sec:results-sharing}.

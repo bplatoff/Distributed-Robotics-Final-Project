@@ -1,0 +1,217 @@
+\section{Results}
+\label{sec:results}
+
+All values are means over ten runs; parenthesized values and error bars are standard
+deviations. Two configurations are exact by construction and serve as checks rather
+than results: the disjoint $6{+}6{+}0$ team is its own reference, so $\rho = 1$ at every
+condition, and the fully shared $0{+}0{+}6$ team at $\BC = 1$ reduces to a six-robot
+homogeneous deployment, so $\rho = 1$ there too. Both hold to within $10^{-3}$.
+
+\subsection{Validation (E0)}
+Cost decreased monotonically at every step of all $1680$ team runs and all $800$
+reference runs, as the argument of Section~\ref{sec:controller} requires, and every run
+converged before the iteration cap. The homogeneous reference costs for each team size
+appear at the foot of Table~\ref{tab:summary}; they fall monotonically with the number
+of robots, as they must.
+
+\subsection{Effect of Capability Sharing (E1, E5)}
+\label{sec:results-sharing}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig05_penalty_vs_sharing}
+  \caption{Total coupling penalty against the number of AB robots in the fixed-budget
+    team. Solid: the joint controller, one line per overlap level. Dashed: the
+    allocate-then-cover baseline. The baseline is insensitive to $\BC$, as it must be,
+    since it covers each density independently.}
+  \label{fig:sharing}
+\end{figure}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig04_final_configurations}
+  \caption{Final configurations from E1. Rows: team levels $6{+}6{+}0$, $2{+}2{+}4$,
+    and $0{+}0{+}6$. Columns: $\BC \approx 0$, $0.5$, and $1$. Each panel shows both
+    densities as contours, robots as markers by type, both Voronoi partitions, and each
+    robot's path from the home base. In the bottom row every robot carries both
+    sensors, so the two partitions coincide. Marker sizes are graded and a location
+    holding more than one robot is labelled $\times n$: at $\BC = 1$ an A-only robot
+    and a B-only robot can settle on the same point, so the right-hand panels of the
+    first two rows show twelve and eight robots in six places each.}
+  \label{fig:configs}
+\end{figure*}
+
+The first thing to read off Fig.~\ref{fig:configs} is where the shared robots do
+\emph{not} go. With the densities disjoint (left column, bottom row) the six AB robots
+do not gather between the two peaks; they divide three to each peak and sit inside it,
+at a mean distance of \CompromiseAtZeroBC{} from the centroid of the cell they are
+neglecting. As overlap grows that distance collapses --- \CompromiseAtHalfBC{} at
+$\BC = 0.5$ --- and at $\BC = 1$ it is zero and every shared robot serves both
+capabilities at once. The transition is therefore not a shared robot sliding gradually
+from one peak to a midpoint, but a commitment that becomes unnecessary as the peaks
+merge.
+
+Under a fixed sensor budget the penalty grows monotonically with the number of
+co-located sensors at every overlap level below one
+(Fig.~\ref{fig:sharing}). With disjoint densities the fully shared team pays
+$\rho = \PenaltyAtZeroBC$, that is, roughly \PenaltyAtZeroBC{} times the cost that the
+same twelve sensors achieve when spread over twelve robots.
+
+\paragraph*{The controller allocates rather than compromises}
+At low overlap the shared robots do not settle \emph{between} the two density peaks, as
+a positional-compromise reading of \eqref{eq:control} would suggest. Each commits to one
+peak, so the team produces a discrete allocation of its shared robots to capabilities
+(visible in the bottom-left panel of Fig.~\ref{fig:configs}, where the six AB robots
+split three and three). Which allocation the controller finds is a local-minimum choice
+that depends on the deployment, and in \ImbalanceFractionZeroBC{} of runs at
+$\BC \approx 0$ it is unbalanced --- a $4{+}4{+}2$ team can send both of its AB robots
+to A, leaving B with four effective robots instead of five.
+
+\paragraph*{Comparison with the baseline}
+This matters for E5. The allocate-then-cover baseline enforces a balanced split by
+construction, and at $\BC \approx 0$ it therefore \emph{outperforms} the joint
+controller at every shared team level, by $\BaselineGapAtZero$ in $\rho$ for the fully
+shared team, despite discarding one sensor per shared robot. From
+$\BC = \BaselineCrossoverBC$ upward the joint controller wins, by a margin that grows
+with overlap to $\BaselineGapAtOne$ at $\BC = 1$. The two lines in
+Fig.~\ref{fig:sharing} therefore cross between $\BC = 0$ and $\BC = \BaselineCrossoverBC$.
+This reverses the expectation the study was designed around. E5 was posed as a
+measurement of what the joint controller \emph{gains} over allocating robots to
+capabilities first and covering second; at low overlap it gains nothing and loses
+slightly, and its advantage appears only once the densities meaningfully overlap.
+
+\subsection{Effect of Density Overlap (E1, E1F, E2)}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.82\textwidth]{fig06_cost_vs_overlap}
+  \caption{Total cost against $\BC$, normalized by the disjoint team's cost at the same
+    overlap. (a) fixed sensor budget; (b) fixed robot count.}
+  \label{fig:overlap}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.86\textwidth]{fig07_penalty_heatmaps}
+  \caption{Total coupling penalty by overlap level and team level. (a) fixed sensor
+    budget; (b) fixed robot count.}
+  \label{fig:heatmaps}
+\end{figure*}
+
+Under a fixed sensor budget the penalty falls steadily toward one as the densities
+converge (Fig.~\ref{fig:overlap}a, Fig.~\ref{fig:heatmaps}a). The fully shared team
+matches the disjoint team to within one standard deviation only at
+$\BC = \CrossoverBC$, where $\rho = \CrossoverRho$; at $\BC = 0.75$ it is still at
+$1.26$. Sharing therefore costs something at essentially every overlap short of
+identical densities.
+
+Under a fixed robot count the picture reverses: upgrading robots to carry a second
+sensor lowers cost at every overlap level, and the reduction is largest when the
+densities coincide, where the all-AB twelve-robot team reaches $0.55$ of the disjoint
+team's cost (Fig.~\ref{fig:overlap}b).
+
+\paragraph*{Co-location at full overlap}
+When the two densities coincide, a mixed team's optimum is to place each A-only robot
+on top of a B-only one: both capabilities then see the same configuration and neither
+is compromised, so $\rho = 1$. The controller finds that arrangement only sometimes.
+For the $2{+}2{+}4$ team at $\BC = 1$ it pairs both of its single-capability robots in
+\ColocatedFraction{} runs; those runs average $\rho = \ColocatedRho$ while the rest
+average $\UncolocatedRho$, and the number of pairs formed correlates with the penalty
+at $\ColocatedCorr$. The residual scatter at full overlap is therefore not diffuse
+numerical noise but a bimodal outcome: the team either finds the co-located
+configuration or it does not. The right-hand panels of Fig.~\ref{fig:configs} show
+runs that did.
+
+\subsection{Effect of Density Dispersion (E3)}
+\label{sec:results-dispersion}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.82\textwidth]{fig08_dispersion}
+  \caption{Total coupling penalty against density width $\sigma$ with $\BC$ held fixed.
+    (a) $\BC = 0.25$; (b) $\BC = 0.75$. The lines are flat: once overlap is fixed,
+    dispersion does not change the cost of sharing.}
+  \label{fig:dispersion}
+\end{figure*}
+
+With $\BC$ held fixed, varying $\sigma$ over $\{0.05, 0.10, 0.15\}$ changes the penalty
+by at most $\DispersionSpread$, against a typical within-condition standard deviation of
+$\DispersionSD$ (Fig.~\ref{fig:dispersion}). The effect of dispersion is therefore
+indistinguishable from noise, and \emph{overlap alone predicts the effect of sharing}
+within this density family.
+
+\subsection{Nested Capability Classes (E4, E5)}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.82\textwidth]{fig09_nested}
+  \caption{Per-capability cost in the nested sweep, against the number of AB robots.
+    Solid: joint controller. Dashed: allocate-then-cover baseline. (a) capability A;
+    (b) capability B.}
+  \label{fig:nested}
+\end{figure*}
+
+The AB robots resolve the nested team by going to B. With two of them at
+$\BC \approx 0$ they finish \NestedCompromiseB{} from the centroid of their B cell but
+\NestedCompromiseA{} from their A cell, that is, essentially on the B peak and far from
+the A peak, leaving A to the ten A-only robots. This is the efficient division --- A has
+carriers to spare and B has none --- but it is not enough: with two AB robots only
+\NestedCoveredBTwo{} of B's mass lies within sensing range against
+\NestedCoveredATwo{} of A's, rising to \NestedCoveredBEight{} once eight AB robots carry
+it.
+
+Capability B, carried only by AB robots, is covered far worse than capability A:
+$\mathcal{H}_B$ is three to four times $\mathcal{H}_A$ when only two AB robots are
+present, and falls steeply as AB robots are added (Fig.~\ref{fig:nested}). In penalty
+terms at $\BC \approx 0$, B pays $\NestedRhoBAtTwo$ against A's $\NestedRhoAAtTwo$ with
+two AB robots, and needs $\NestedAbForParity$ AB robots to reach parity with A.
+
+\subsection{Sensitivity to Start Position (E6)}
+Repeating E1's extreme overlap levels from uniformly random starting positions leaves
+every conclusion intact. The fully shared team's penalty at $\BC \approx 0$ rises from
+$1.87$ to $1.97$, and the ordering across team levels and overlap levels is unchanged.
+The conclusions do not depend on deploying from a common home base.
+
+\subsection{Monitor and Search Densities (E7)}
+\label{sec:results-family2}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.82\textwidth]{fig10_monitor_search}
+  \caption{(a) Final configuration for the $2{+}2{+}4$ team on family 2 at
+    $\sigma = 0.10$: the A-only robots hold the point of interest while the AB and
+    B-only robots spread out to cover the search density. (b) Total coupling penalty
+    against $\BC$ for the fully shared team, with family 1 as a line and the three
+    family 2 conditions as markers.}
+  \label{fig:family2results}
+\end{figure*}
+
+The shared robots go to the search region, not to the point of interest. At
+$\sigma = 0.05$ they finish \FamilyTwoCompromiseB{} from the centroid of their search
+cell and \FamilyTwoCompromiseA{} from their monitoring cell, and
+Fig.~\ref{fig:family2results}a shows the division plainly: the two A-only robots hold
+the point of interest while the AB and B-only robots spread into the search field. The
+monitoring density is so concentrated that two dedicated robots saturate it, so a third
+sensor there would be wasted; the shared robots are worth more in the search field even
+though they carry the monitoring sensor too.
+
+On the monitor-and-search pair the fully shared team's penalty falls
+\emph{below} the family 1 curve at the same overlap, by between $\FamilyTwoGapMin$ and
+$\FamilyTwoGapMax$ (Fig.~\ref{fig:family2results}b). Overlap alone therefore does not
+transfer across density families. The reason is the shape noted in
+Section~\ref{sec:densities}: the search density sits within five percent of its maximum
+over \FamilyTwoFlatTight{} of $\Q$ at $\sigma = 0.05$, so a shared robot placed anywhere
+still owns useful B mass, whereas in family 1 a robot at the A peak owns almost none.
+A scalar overlap measure cannot see this difference, because it compares the densities
+pointwise without regard to how each is distributed.
+
+The size of the miss is worth stating plainly, since $\BC$ is otherwise a good
+predictor. At $\BC = 0.20$ the two families differ by \FamilyTwoGapMax{} in $\rho$ ---
+more than \FamilyTwoGapInSD{} times the within-condition standard deviation, and
+\FamilyTwoGapPctRange{} of the entire range the penalty spans across every condition in
+this study. The discrepancy then shrinks with overlap and is within noise by
+$\BC = \FamilyTwoAgreeBC$. That it closes is forced rather than reassuring: as
+$\BC \to 1$ the densities coincide and $\rho \to 1$ whatever their shape. $\BC$
+therefore carries least information exactly where the penalty is largest.
+This also runs against the study's stated expectation, which was that the family 2
+penalty would land close to the family 1 value at the same $\BC$.

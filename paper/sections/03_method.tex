@@ -1,0 +1,178 @@
+\section{Problem Formulation and Method}
+\label{sec:method}
+
+\subsection{Environment, Robots, and Capabilities}
+The environment $\Q$ is the unit square, discretized on a $100 \times 100$ grid; all
+integrals are computed as sums over grid cells. Each capability
+$k \in \{A, B\}$ has an importance density $\phi_k$ over $\Q$, normalized to unit mass
+on the grid. There are $N$ robots with single-integrator dynamics; robot $i$ has
+position $p_i$ and capability set $c_i$. All robots start inside a home-base disc of
+radius $0.05$ at the bottom centre of $\Q$.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig01_schematic}
+  \caption{One team containing A-only, B-only, and AB robots. Left: the Voronoi
+    partition for capability A, taken among the robots that carry A. Right: the
+    partition for capability B over the same robot positions. An AB robot owns one cell
+    in each partition.}
+  \label{fig:schematic}
+\end{figure}
+
+\subsection{Capability-Based Locational Cost}
+One Voronoi partition is computed per capability, among the robots that carry it; a
+robot carrying two sensors therefore holds a cell in two partitions. Let
+$\Rk$ be the robots carrying capability $k$ and $\Vik$ the Voronoi cell of robot
+$i \in \Rk$ in that partition. The total cost is the weighted sum of the per-capability
+locational costs,
+% Stacked rather than set side by side: the two formulas together overrun an IEEE
+% column by about 21pt.
+\begin{equation}
+  \begin{aligned}
+    \mathcal{H}(P)   &= \sum_{k} w_k \mathcal{H}_k(P), \\
+    \mathcal{H}_k(P) &= \sum_{i \in \Rk} \int_{\Vik}
+                        \lVert q - p_i \rVert^2 \phi_k(q)\,dq,
+  \end{aligned}
+  \label{eq:cost}
+\end{equation}
+with equal weights $w_A = w_B = 0.5$ in all experiments.
+
+\subsection{Relation to the Formulation of Santos \emph{et al.}}
+\label{sec:formulation-relation}
+Equation~\eqref{eq:cost} is not the heterogeneous locational cost
+of~\cite{santos2018coverage}, and the difference is worth making explicit because it
+determines the form of the controller.
+
+In~\cite{santos2018coverage} each robot responds to a single composed density
+$\phi_{s(i)} = \bigoplus_{j \in s(i)} \phi_j$ built from the sensors it carries, and the
+team is partitioned by one Voronoi tessellation. Adjacent cells then carry different
+densities, mass is not conserved as the robots move, and the Leibniz domain terms do not
+cancel; the gradient acquires boundary-disagreement line integrals along every shared
+face, which their controller must evaluate.
+
+Here the partition is taken per capability instead. Every cell within partition $k$ is
+weighted by the same density $\phi_k$, so on the boundary between cells $i$ and $j$ the
+two integrands agree --- $\lVert q - p_i \rVert = \lVert q - p_j \rVert$ there by
+definition of the Voronoi cell --- and the domain terms cancel exactly as in the
+homogeneous case of~\cite{cortes2004coverage}. The heterogeneity is carried by the
+\emph{number of partitions} rather than by disagreement within one of them, and no
+boundary terms are needed.
+
+Three consequences follow. The controller stays as simple as Lloyd's algorithm, applied
+once per capability a robot carries. Per-capability coverage remains separately
+measurable, since $\mathcal{H}_A$ and $\mathcal{H}_B$ are never composed into a single
+density --- which is what this study sets out to measure, and what a composition would
+destroy. And the failure mode reported in~\cite{santos2018coverage} for their
+coordination cost alone, where a robot carrying sensor $j$ can be prevented from
+reaching high-$\phi_j$ territory by Delaunay neighbours that do not carry $j$, cannot
+occur, because partition $k$ is taken only among the carriers of $k$: a robot's motion
+for capability $k$ is never blocked by a robot that does not share it. That failure is
+what motivates the additional domain term and its regularizer in their formulation;
+neither is needed here.
+
+The cost is accordingly a restriction, not a generalization, of the heterogeneous
+coverage problem: it applies when each sensor's importance can be kept as its own
+objective rather than fused with the others.
+
+\subsection{Distributed Controller}
+\label{sec:controller}
+Let $\Mik$ and $\Cik$ be the mass and centroid of robot $i$'s cell in partition $k$.
+Differentiating \eqref{eq:cost}, the domain terms cancel as argued above and
+$\partial \mathcal{H} / \partial p_i = 2\sum_{k \in c_i} w_k \Mik (p_i - \Cik)$. We
+implement the descent in the normalized, move-to-centroid form
+\begin{equation}
+  u_i = \kappa\!\left(\frac{\sum_{k \in c_i} w_k \Mik \Cik}
+                           {\sum_{k \in c_i} w_k \Mik} - p_i\right),
+  \label{eq:control}
+\end{equation}
+with $\lVert u_i \rVert$ clipped to a maximum step of $0.01$.
+
+% NOTE: this is the one deliberate departure from the expression in the proposal, which
+% wrote the raw gradient step u_i = -kappa * sum_k w_k M_i^k (p_i - C_i^k). Both are
+% implemented (capcov.controller, `law="centroid"` and `law="gradient"`); the normalized
+% form is used for all reported results because of the monotonicity argument below.
+% Empirically the raw form needs 1451 steps where the normalized form needs 165, and at
+% kappa = 50 it loses monotonicity and fails to converge within 2000 steps.
+
+Holding the partition fixed, $\mathcal{H}$ is quadratic in $p_i$ and is minimized
+exactly at the target in \eqref{eq:control}. Any step along the segment from $p_i$
+toward that target therefore cannot increase the fixed-partition cost, and
+re-partitioning can only decrease it further. Monotone descent consequently holds for
+every $\kappa \in (0, 1]$ and for any step clip, with no gain to tune. For a
+single-capability robot the target is simply its own cell centroid, so \eqref{eq:control}
+reduces exactly to the move-to-centroid law of Cort\'es \emph{et
+al.}~\cite{cortes2004coverage}. An AB robot moves toward the mass-weighted average of
+its two centroids. Each robot needs only the positions of its Voronoi neighbours in the
+partitions it belongs to, so the controller is distributed in the same sense as
+\cite{cortes2004coverage,santos2018coverage}.
+
+\subsection{Team Configurations}
+Three sweeps are used (Table~\ref{tab:teams}). Under a \emph{fixed sensor budget} every
+team has six A sensors and six B sensors, and the robot count falls from twelve to six
+as sensors are co-located. Under a \emph{fixed robot count} every team has twelve
+robots and the sensor count rises from twelve to twenty-four as robots are upgraded to
+AB. In the \emph{nested} sweep there are twelve robots of only the A-only and AB types,
+so B is carried only by AB robots.
+
+\input{tables/table1_teams}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig02_density_family1}
+  \caption{Family 1 at the five overlap levels ($\sigma = 0.10$). Density A in blue,
+    density B in orange; the grid-computed $\BC$ is printed above each panel and the
+    home base is marked with a black dot.}
+  \label{fig:family1}
+\end{figure*}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig03_density_family2}
+  \caption{Family 2 (monitor and search) at the three values of $\sigma$. The point of
+    interest is marked with a cross. The monitoring density $\phi_A$ is drawn as blue
+    contours; the search density $\phi_B$ is drawn as an orange shading whose opacity
+    tracks its value, with an outline at half maximum, because it is near-uniform over
+    $\Q$ and contours would misrepresent it as concentrated at the centre.}
+  \label{fig:family2}
+\end{figure}
+
+\subsection{Density Overlap and Dispersion}
+\label{sec:densities}
+\textbf{Family 1 (two Gaussians).} Each density is one isotropic Gaussian of standard
+deviation $\sigma$; the two centres are a distance $d$ apart, symmetric about the centre
+of $\Q$. Overlap is measured by the Bhattacharyya
+coefficient~\cite{bhattacharyya1943measure},
+$\BC(\phi_A, \phi_B) = \int_\Q \sqrt{\phi_A(q)\,\phi_B(q)}\, dq$, where $\BC = 0$ means
+the densities share no area and $\BC = 1$ means they are identical. For two equal
+Gaussians on an unbounded domain $\BC = \exp(-d^2 / 8\sigma^2)$, which depends only on
+$d/\sigma$, so overlap and dispersion can be set independently.
+
+% NOTE: that closed form is the *unbounded-domain* result. On the truncated and
+% renormalized unit square the grid value drifts -- negligibly at sigma = 0.05 and 0.10
+% (< 0.1%), but by +4.9% at sigma = 0.15, BC = 0.25. We therefore choose d from the
+% closed form and *report* the grid-computed BC everywhere. scripts/check_bc.py prints
+% both for every planned pair. Note also that sigma = 0.15 at BC ~ 0 would need
+% d = 1.115, which does not fit inside Q; this is why the dispersion sweep uses only
+% BC = 0.25 and 0.75.
+
+\textbf{Family 2 (monitor and search).} Capability A monitors a known point of
+interest, so $\phi_A$ is a Gaussian centred on that point; capability B searches for new
+points of interest, so $\phi_B \propto \max_\Q \phi_A - \phi_A$, highest where $\phi_A$
+is lowest.
+
+It is worth being precise about the shape this produces, because it drives the result in
+Section~\ref{sec:results-family2}. Since $\max_\Q \phi_A$ is large relative to $\phi_A$
+almost everywhere, the difference is near-constant outside a few $\sigma$: $\phi_B$ is
+not a graded inverse but a \emph{near-uniform sheet with a hole} punched at the point of
+interest. At $\sigma = 0.05$, \FamilyTwoFlatTight{} of $\Q$ lies within five percent of
+$\phi_B$'s maximum, falling to \FamilyTwoFlatWide{} at $\sigma = 0.15$. Family 2 is
+therefore a concentrated density paired with an essentially uniform one, and $\sigma$
+controls the size of the hole.
+
+Here the densities cannot be moved apart, so overlap is set by $\sigma$ alone, and it
+\emph{rises} with $\sigma$: a tight monitoring spike overlaps a nearly uniform search
+density very little. The three values of $\sigma$ give $\BC = 0.20$, $0.41$, and $0.61$.
+
+Family 1 is used to set overlap and dispersion independently. Family 2 tests whether
+$\BC$ still predicts the effect of sharing for a realistic pair of densities with very
+different shapes.

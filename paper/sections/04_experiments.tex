@@ -1,0 +1,68 @@
+\section{Experimental Design}
+
+\subsection{Simulation Setup}
+The simulation is implemented in Python with NumPy. Voronoi cells are computed by
+assigning each grid cell to the nearest robot carrying the capability. The controller
+is discrete-time with a fixed gain and a maximum step of $0.01$ per iteration. A run
+stops when every robot moves less than $10^{-4}$ in one step, or after $2000$ steps; in
+practice every reported run converged, the slowest in $525$ steps. Each condition is run
+ten times, with a different random placement of the robots inside the home base; the
+same ten seeds are reused across all conditions so that comparisons between teams and
+between overlap levels are paired.
+
+\input{tables/table2_parameters}
+
+\subsection{Metrics}
+\label{sec:metrics}
+We record the per-capability costs $\mathcal{H}_A$ and $\mathcal{H}_B$ and the total
+$\mathcal{H}$ at every step. The headline metric is the \emph{coupling penalty}
+\begin{equation}
+  \rho_k = \frac{\mathcal{H}_k}{\mathcal{H}_k^{\mathrm{ref}}(n_k)}, \qquad
+  \rho = \frac{\sum_k w_k \mathcal{H}_k}
+              {\sum_k w_k \mathcal{H}_k^{\mathrm{ref}}(n_k)},
+  \label{eq:penalty}
+\end{equation}
+where the reference is a team of $n_k$ identical robots covering density $k$ alone with
+the controller of \cite{cortes2004coverage}. A value of $1$ means sharing cost nothing.
+
+% NOTE: the reference is computed *paired* -- the n_k robots that carry capability k are
+% re-simulated covering phi_k alone from the exact positions they started from in the
+% team. An unpaired reference draws its own start positions and settles into a different
+% local minimum, which injects 5-10% noise into every penalty: the disjoint 6+6+0 team,
+% which is its own reference by construction, scored anywhere from 0.96 to 1.10 instead
+% of exactly 1. With the paired reference it scores exactly 1, which doubles as a
+% correctness check on the whole pipeline.
+
+We also record the covered mass fraction for capability $k$ (the fraction of $\phi_k$
+within $r = 0.1$ of a robot carrying $k$), the convergence time in steps, the
+\emph{compromise distance} from each shared robot's final position to each of its cell
+centroids, and the \emph{allocation} of shared robots: the capability contributing the
+larger share of the pull $w_k \Mik$ on each shared robot, or ``both'' when the two
+pulls agree to within five percent. The allocation yields an effective robot count per
+capability and an imbalance, which Section~\ref{sec:results-sharing} shows is the
+mechanism behind the low-overlap behaviour.
+
+\subsection{Experiments}
+\begin{itemize}
+  \item \textbf{E0}, validation and references: homogeneous teams of
+    $n \in \{2,4,6,8,10,12\}$ robots on one density. Confirms that cost decreases at
+    every step and supplies the reference costs reported in Table~\ref{tab:summary}.
+  \item \textbf{E1}, fixed sensor budget: 4 team levels $\times$ 5 overlap levels
+    $\times$ 10 runs. Answers Q1 and Q2.
+  \item \textbf{E1F}, a refinement of E1 over $\BC \in [0.80, 0.99]$, where the penalty
+    crosses its thresholds; the five canonical levels are too coarse to locate them.
+  \item \textbf{E2}, fixed robot count: 4 $\times$ 5 $\times$ 10. Measures the gain from
+    adding a second sensor to existing robots.
+  \item \textbf{E3}, dispersion: 3 values of $\sigma$ $\times$ 2 overlap levels $\times$
+    4 team levels $\times$ 10. Answers Q3.
+  \item \textbf{E4}, nested classes: 4 nested team levels $\times$ 5 overlap levels
+    $\times$ 10. Answers Q4.
+  \item \textbf{E5}, baseline: each AB robot is assigned to one capability (half to A
+    and half to B in E1, all to B in E4) and each capability runs the controller of
+    \cite{cortes2004coverage} independently, from the same start positions. Shows what
+    the joint controller gains over allocating robots first and covering second.
+  \item \textbf{E6}, start-position check: E1 at the lowest and highest overlap level,
+    repeated with robots starting uniformly at random in $\Q$.
+  \item \textbf{E7}, monitor and search: 4 team levels $\times$ 3 values of $\sigma$
+    $\times$ 10 on density family 2.
+\end{itemize}

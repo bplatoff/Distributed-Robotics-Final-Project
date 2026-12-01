@@ -1,0 +1,74 @@
+\section{Introduction}
+
+\subsection{Motivation}
+Robot teams deployed to a real task rarely carry identical payloads. Consider a team
+searching a disaster site: some robots carry only a camera, while others carry a camera
+and a gas sensor. The two sensors answer different questions and are needed in
+different places --- the camera wherever a victim might be visible, the gas sensor
+wherever a leak is plausible --- and those regions need not coincide.
+
+This makes the usual coverage objective the wrong one. Classical coverage control asks
+how well a team covers a single importance density, which presumes that one density
+describes what the whole team is for. With mixed payloads there is no such density.
+What matters is how well each \emph{capability} is covered, and a team can cover one
+well while leaving the other badly served.
+
+The difficulty is that a robot carrying two sensors can stand in only one place. Where
+the two capabilities are needed in the same location it serves both at once and the
+second sensor is free. Where they are needed in different places it must choose, and
+the sensor it is not serving may as well not be there. Whether capability sharing is a
+saving or a liability therefore ought to depend on how much the two importance
+densities overlap --- and that is the question this study makes quantitative.
+
+\subsection{Problem Statement}
+The environment is a known, bounded, convex two-dimensional region. Two sensing
+capabilities, A and B, each have a known importance density over it. The team contains
+three robot types --- A-only, B-only, and AB, which carries both --- and all robots
+deploy from a single home base. The quantity of interest is the final static
+configuration the team settles into and the per-capability coverage cost it achieves,
+not the transient.
+
+The cost and controller of Section~\ref{sec:method} are written for an arbitrary number
+of capabilities; the experiments use two so that overlap between the densities is a
+single scalar. A third capability would introduce seven robot types and three pairwise
+overlap values, and is left as an extension.
+
+\subsection{Research Questions}
+\begin{itemize}
+  \item \textbf{Q1.} With six A sensors and six B sensors, how much coverage is lost
+    when sensors are co-located on AB robots instead of spread over single-capability
+    robots?
+  \item \textbf{Q2.} How does that loss change as the two densities move from separate
+    regions of the map to the same region?
+  \item \textbf{Q3.} At equal overlap, does sharing cost more for tight densities or
+    for spread-out densities?
+  \item \textbf{Q4.} When the team has only A-only and AB robots, is A or B covered
+    worse?
+\end{itemize}
+
+\subsection{Contributions}
+\begin{itemize}
+  \item A per-capability formulation of heterogeneous coverage control --- one Voronoi
+    partition per capability rather than one per team --- which keeps the Voronoi
+    boundary terms cancelling, needs no boundary-disagreement correction, and leaves
+    each capability's coverage separately measurable
+    (Section~\ref{sec:formulation-relation}).
+  \item A controlled comparison of capability sharing under two budgets --- a fixed
+    number of sensors, which asks what co-locating them costs, and a fixed number of
+    robots, which asks what a second sensor buys --- scored against a \emph{paired}
+    homogeneous reference so that initial-condition variance cancels rather than
+    masking the effect (Section~\ref{sec:metrics}).
+  \item The Bhattacharyya coefficient as a scalar predictor of what sharing costs,
+    with results showing that it predicts well within a density family, that density
+    dispersion adds nothing once overlap is fixed, and that the prediction does not
+    transfer between families of different shape.
+  \item The observation that the controller resolves separated densities by
+    \emph{allocating} shared robots to capabilities rather than compromising between
+    them, that the resulting allocation is a local-minimum choice which is sometimes
+    unbalanced, and that this is why a simple allocate-then-cover baseline can beat the
+    joint controller at low overlap --- the reverse of what the comparison was set up to
+    show.
+  \item Results for the nested case, in which one robot class carries a superset of
+    the other's sensors, quantifying how much of the team must carry the scarce sensor
+    before its capability is covered comparably to the common one.
+\end{itemize}

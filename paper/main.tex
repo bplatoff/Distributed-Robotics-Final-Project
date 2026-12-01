@@ -1,0 +1,91 @@
+% Capability-Based Coverage Control for Heterogeneous Multi-Robot Teams
+% MEAM 6240, University of Pennsylvania, Fall 2026.
+%
+% Build:  latexmk -pdf main.tex
+%
+% Figures come from ../figures (scripts/make_figures.py), tables from tables/
+% (scripts/make_tables.py), and every quoted number from numbers.tex
+% (scripts/analysis.py). Do not type a result by hand -- add a macro instead, so the
+% prose cannot drift from the data.
+
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{subcaption}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../figures/}}
+\input{numbers}
+
+% Notation used throughout.
+\newcommand{\Q}{\mathcal{Q}}
+\newcommand{\Rk}{\mathcal{R}_k}
+\newcommand{\Vik}{V_i^k}
+\newcommand{\Mik}{M_i^k}
+\newcommand{\Cik}{C_i^k}
+\newcommand{\BC}{\mathrm{BC}}
+
+\title{Capability-Based Coverage Control for Heterogeneous Multi-Robot Teams:\\
+How Capability Sharing and Density Overlap Shape Coverage}
+
+\author{\IEEEauthorblockN{Benjamin Platoff}
+\IEEEauthorblockA{Master of Science in Engineering, Robotics\\
+General Robotics, Automation, Sensing, and Perception (GRASP) Laboratory\\
+University of Pennsylvania\\
+MEAM 6240: Distributed Robotics}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A team of robots with different sensor payloads must cover a known two-dimensional
+environment in which each sensing capability has its own importance density. We
+implement capability-based coverage control with one Voronoi partition per capability,
+a weighted sum of per-capability locational costs, and the corresponding gradient
+controller. This addresses the problem posed by Santos \emph{et
+al.}~\cite{santos2018coverage} with a simpler formulation: partitioning per capability
+rather than composing each robot's sensors into one density keeps the Voronoi boundary
+terms cancelling, so no boundary-disagreement correction is required and each
+capability's coverage stays separately measurable. We then study how
+much coverage is lost when two sensors are co-located on one robot rather than carried
+by two, as a function of how much the two importance densities overlap, measured by the
+Bhattacharyya coefficient~\cite{bhattacharyya1943measure}. Under a fixed sensor budget a
+fully shared team pays a coupling penalty of \PenaltyAtZeroBC{} when the densities are
+disjoint, and sharing becomes free only as the densities coincide
+($\BC = \CrossoverBC$). Six two-sensor robots stay within ten percent of twelve
+single-sensor robots only for \WithinTenPercentBC. We further find that the controller
+resolves separated densities by \emph{allocating} shared robots to capabilities rather
+than positioning them between the two, and that this allocation is a local-minimum
+choice which is unbalanced in \ImbalanceFractionZeroBC{} of deployments --- enough that
+at low overlap a simple allocate-then-cover baseline outperforms the joint controller.
+\end{abstract}
+
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_method}
+\input{sections/04_experiments}
+\input{sections/05_results}
+\input{sections/06_discussion}
+\input{sections/07_conclusion}
+
+% Table III is a full-page summary of every reported condition. It is placed here, at
+% the end, so that it reads as an appendix instead of displacing figures in the
+% Results and Discussion; Sections V and VI refer to it by number.
+\input{tables/table3_summary}
+
+\section*{Acknowledgment}
+Statement of AI use, as required by the course policy: Claude (Anthropic) was used to
+refine the problem formulation, suggest related literature, implement and verify the
+simulation code, and help draft and organize this paper. The project idea and research
+direction are the author's own.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

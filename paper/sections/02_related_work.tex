@@ -1,0 +1,62 @@
+\section{Related Work}
+
+\subsection{Homogeneous Coverage Control}
+Cort\'es \emph{et al.}~\cite{cortes2004coverage} pose coverage as the minimization of a
+locational cost, the integral over the environment of the squared distance from each
+point to the nearest robot, weighted by an importance density. Partitioning the
+environment into Voronoi cells makes the cost separable across robots, and because the
+density is common to every robot the domain terms produced by the Leibniz rule cancel
+between neighbouring cells. The gradient then reduces to the mass-weighted offset
+between a robot and the centroid of its own cell, and the descent law is the
+move-to-centroid rule: each robot drives toward the centroid of its Voronoi cell, the
+continuous analogue of Lloyd's quantization algorithm~\cite{lloyd1982least}. The
+resulting configurations are centroidal Voronoi tessellations.
+
+The limitation for the present work is the assumption that every robot carries the same
+sensor, so that one density describes the whole team and coverage is a single scalar.
+
+\subsection{Heterogeneous Sensing Capabilities}
+\label{sec:related-santos}
+Santos \emph{et al.}~\cite{santos2018coverage} extend coverage to teams whose robots
+carry qualitatively different sensors. Each sensing modality $j$ has its own density
+$\phi_j$, and the density a robot responds to is a composition
+$\phi_{s(i)} = \bigoplus_{j \in s(i)} \phi_j$ over the sensors it carries, with the sum
+or the pointwise maximum as the composition operator. The team is then partitioned by a
+single Voronoi tessellation over all robots.
+
+The central technical consequence is that adjacent cells no longer share a density, so
+mass is not conserved as robots move and the domain terms no longer cancel. The gradient
+acquires \emph{boundary-disagreement} terms, line integrals along each shared face
+weighted by the difference $\phi_{s(i)} - \phi_{s(j)}$ between the two robots'
+densities, which vanish when all densities coincide and recover the homogeneous
+gradient. Their controller adds these terms to Lloyd's algorithm, and their experiments
+on the Robotarium show that omitting them leaves the team at a higher final cost.
+
+Pimenta \emph{et al.}~\cite{pimenta2008sensing} also treat heterogeneous teams, but vary
+how far each robot senses rather than which sensors it carries, replacing Voronoi cells
+with power diagrams to account for the differing footprints.
+
+\subsection{Performance Variation Between Robots}
+Pierson \emph{et al.}~\cite{pierson2017adapting} consider robots that differ in sensing
+and actuation quality rather than in sensing modality, and adapt the cell weightings
+online to compensate for the variation. Schwager \emph{et
+al.}~\cite{schwager2009decentralized} address a different unknown, learning the density
+online rather than assuming it given. Both are outside the scope of the present study,
+which takes the densities as known and all sensors of a type as equivalent; sensor
+quality is listed as future work in Section~\ref{sec:conclusion}.
+
+\subsection{Position of This Work}
+This project addresses the problem posed by~\cite{santos2018coverage} --- a team whose
+robots carry different subsets of sensors, with one importance density per sensor --- but
+with a different and simpler formulation, set out in
+Section~\ref{sec:formulation-relation}: one Voronoi partition per capability rather than
+one per team, so that a robot carrying two sensors holds a cell in two partitions. The
+densities are never composed, each capability's coverage remains separately measurable,
+and the boundary-disagreement terms do not arise.
+
+The substantive contribution, though, is the evaluation rather than the controller.
+Reference~\cite{santos2018coverage} demonstrates that heterogeneous coverage is
+achievable and that its gradient needs the extra terms; it does not ask what capability
+sharing costs. Here the level of sharing, the overlap between the densities, and their
+dispersion are varied systematically, and the effect on per-capability coverage is
+measured against a paired homogeneous reference.
