@@ -116,11 +116,30 @@ def paired_references(
     """
     joint = make_team(*cond["counts"])
     start = initial_positions(len(joint), seed, cond["start"])
+    return reference_costs(joint, start, dens, params, grid, seed=seed)
+
+
+def reference_costs(
+    team,
+    start: np.ndarray,
+    densities: dict[str, np.ndarray],
+    params: SimParams,
+    grid: Grid,
+    seed: int = 0,
+) -> dict[str, float]:
+    """Reference cost per capability, given the team's actual start positions.
+
+    Split out of ``paired_references`` so that a team whose robots were placed by hand
+    -- dragged in the interactive app, say -- can be scored against the same reference
+    the experiments use. Taking ``start`` explicitly rather than deriving it from a
+    seed is the whole difference; one implementation keeps the live penalty identical
+    to the reported one.
+    """
     out: dict[str, float] = {}
-    for k in joint.active_capabilities():
-        idx = joint.carriers(k)
+    for k in team.active_capabilities():
+        idx = team.carriers(k)
         res = run_episode(
-            homogeneous(len(idx), k), {k: dens[k]}, {k: 1.0},
+            homogeneous(len(idx), k), {k: densities[k]}, {k: 1.0},
             replace(params, record_trajectory=False), seed=seed, grid=grid,
             positions=start[idx],
         )
