@@ -1,0 +1,136 @@
+/* Colour roles mirror capcov.style so the app reads like the paper figures.
+   The two density hues are fetched from /api/config at start-up and applied as
+   custom properties, so they are never hard-coded in two places. */
+:root {
+  --surface: #ffffff;
+  --panel: #faf9f7;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --ink-3: #8a8980;
+  --line: #e4e3df;
+  --cap-a: #2a78d6;   /* overwritten from /api/config */
+  --cap-b: #eb6834;
+  --accent: #1c5cab;
+  font-synthesis-weight: none;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+
+.app { max-width: 1180px; margin: 0 auto; padding: 16px; }
+
+header h1 {
+  font-size: 15px; font-weight: 600; margin: 0 0 10px;
+  letter-spacing: -0.01em;
+}
+
+/* --- readouts strip ------------------------------------------------------- */
+.readouts {
+  display: flex; flex-wrap: wrap; gap: 4px;
+  border: 1px solid var(--line); border-radius: 8px;
+  padding: 6px; margin-bottom: 12px; background: var(--panel);
+}
+.ro {
+  display: flex; flex-direction: column; align-items: center;
+  min-width: 64px; flex: 1; padding: 3px 6px;
+}
+.ro .k { font-size: 10px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
+.ro .v { font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; }
+
+/* --- layout --------------------------------------------------------------- */
+main { display: grid; grid-template-columns: minmax(0, 560px) 272px; gap: 16px; align-items: start; justify-content: start; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+
+.stage { display: flex; flex-direction: column; align-items: stretch; max-width: 560px; }
+.canvas-wrap { position: relative; }
+#stage {
+  width: 100%; height: auto; aspect-ratio: 1; display: block;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); touch-action: none; cursor: default;
+}
+.hint {
+  position: absolute; left: 10px; bottom: 10px;
+  font-size: 11px; color: var(--ink-3); pointer-events: none;
+  background: rgba(255,255,255,.82); padding: 2px 7px; border-radius: 5px;
+}
+
+/* --- playback ------------------------------------------------------------- */
+.playback { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; }
+.playback input[type=range] { flex: 1; }
+.frame-label { font-variant-numeric: tabular-nums; color: var(--ink-2); min-width: 72px; text-align: right; font-size: 11px; }
+
+.alloc {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px; color: var(--ink-2); margin: 6px 0;
+  min-height: 16px;
+}
+#costs { width: 100%; height: auto; aspect-ratio: 560/130; border: 1px solid var(--line); border-radius: 8px; }
+
+.footnote { font-size: 11px; color: var(--ink-3); margin: 8px 0 0; line-height: 1.4; }
+
+/* --- control panel -------------------------------------------------------- */
+.panel { display: flex; flex-direction: column; gap: 10px; }
+fieldset, details {
+  border: 1px solid var(--line); border-radius: 8px;
+  padding: 10px 12px; margin: 0; background: var(--panel);
+}
+legend, summary {
+  font-size: 11px; font-weight: 600; color: var(--ink-2);
+  text-transform: uppercase; letter-spacing: .05em; padding: 0 4px;
+}
+summary { cursor: pointer; list-style-position: outside; }
+details[open] summary { margin-bottom: 8px; }
+
+.row { display: flex; align-items: center; gap: 8px; margin: 7px 0; }
+.row > span:first-child { flex: 0 0 62px; color: var(--ink-2); }
+.row select, .row input[type=number] {
+  flex: 1; min-width: 0; padding: 3px 5px;
+  border: 1px solid var(--line); border-radius: 5px; background: #fff;
+  font: inherit; color: inherit;
+}
+.row.slider input[type=range] { flex: 1; min-width: 0; }
+.row output {
+  flex: 0 0 42px; text-align: right;
+  font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 12px;
+}
+
+.row.stepper button {
+  width: 24px; height: 22px; border: 1px solid var(--line);
+  background: #fff; border-radius: 5px; cursor: pointer;
+  font: inherit; color: var(--ink-2);
+}
+.row.stepper button:hover { border-color: var(--ink-3); }
+.row.stepper output { flex: 0 0 26px; text-align: center; font-weight: 600; color: var(--ink); }
+
+.check { display: flex; align-items: center; gap: 7px; margin: 5px 0; color: var(--ink-2); cursor: pointer; }
+
+.bc-presets { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
+.bc-presets span { font-size: 11px; color: var(--ink-3); margin-right: 2px; }
+.bc-presets button {
+  flex: 1; padding: 3px 0; border: 1px solid var(--line); background: #fff;
+  border-radius: 5px; cursor: pointer; font: inherit; font-size: 11px; color: var(--ink-2);
+}
+.bc-presets button:hover { border-color: var(--accent); color: var(--accent); }
+
+button.primary {
+  background: var(--accent); color: #fff; border: 1px solid var(--accent);
+  padding: 5px 16px; border-radius: 6px; cursor: pointer; font: inherit; font-weight: 600;
+}
+button.primary:disabled { opacity: .5; cursor: progress; }
+button.wide { width: 100%; padding: 5px; margin-top: 6px; }
+#btn-play { width: 32px; padding: 5px 0; }
+button:not(.primary) {
+  border: 1px solid var(--line); background: #fff; border-radius: 6px;
+  cursor: pointer; font: inherit; color: var(--ink-2);
+}
+button:disabled { opacity: .45; cursor: default; }
+
+.note { font-size: 11px; color: var(--ink-3); margin: 8px 0 0; line-height: 1.4; }
+.status { font-size: 11px; color: var(--ink-3); min-height: 15px; margin: 0; }
+.status.error { color: #b3261e; }

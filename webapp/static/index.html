@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Capability Coverage Simulator</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <h1>Capability-Based Coverage Control</h1>
+    <div class="readouts" id="readouts">
+      <div class="ro"><span class="k">BC</span><span class="v" id="ro-bc">—</span></div>
+      <div class="ro"><span class="k">H</span><span class="v" id="ro-h">—</span></div>
+      <div class="ro"><span class="k">H<sub>A</sub></span><span class="v" id="ro-ha">—</span></div>
+      <div class="ro"><span class="k">H<sub>B</sub></span><span class="v" id="ro-hb">—</span></div>
+      <div class="ro"><span class="k">&rho;</span><span class="v" id="ro-rho">—</span></div>
+      <div class="ro"><span class="k">&rho;<sub>A</sub></span><span class="v" id="ro-rhoa">—</span></div>
+      <div class="ro"><span class="k">&rho;<sub>B</sub></span><span class="v" id="ro-rhob">—</span></div>
+      <div class="ro"><span class="k">cov A</span><span class="v" id="ro-cova">—</span></div>
+      <div class="ro"><span class="k">cov B</span><span class="v" id="ro-covb">—</span></div>
+      <div class="ro"><span class="k">steps</span><span class="v" id="ro-steps">—</span></div>
+    </div>
+  </header>
+
+  <main>
+    <section class="stage">
+      <div class="canvas-wrap">
+        <canvas id="stage" width="560" height="560"></canvas>
+        <div id="hint" class="hint">drag the density centres and the robots</div>
+      </div>
+
+      <div class="playback">
+        <button id="btn-run" class="primary">Run</button>
+        <button id="btn-play" disabled>▶</button>
+        <input type="range" id="frame" min="0" max="0" value="0" disabled>
+        <span class="frame-label" id="frame-label">—</span>
+      </div>
+
+      <div class="alloc" id="alloc">—</div>
+      <canvas id="costs" width="560" height="130"></canvas>
+      <p class="footnote">
+        Costs are integrated on the <span id="fn-grid">100×100</span> grid, as in the
+        paper. The Voronoi overlay draws exact polygons rather than the grid partition;
+        at this size the two differ by well under a pixel.
+      </p>
+    </section>
+
+    <aside class="panel">
+
+      <fieldset>
+        <legend>Preset</legend>
+        <select id="preset"><option value="">— paper conditions —</option></select>
+      </fieldset>
+
+      <fieldset>
+        <legend>Densities</legend>
+        <label class="row"><span>Family</span>
+          <select id="family">
+            <option value="1">1 — two Gaussians</option>
+            <option value="2">2 — monitor &amp; search</option>
+          </select>
+        </label>
+        <label class="row slider"><span>σ<sub>A</sub></span>
+          <input type="range" id="sigma_a" min="0.02" max="0.30" step="0.005" value="0.10">
+          <output id="out-sigma_a">0.10</output>
+        </label>
+        <label class="row slider" id="row-sigma_b"><span>σ<sub>B</sub></span>
+          <input type="range" id="sigma_b" min="0.02" max="0.30" step="0.005" value="0.10">
+          <output id="out-sigma_b">0.10</output>
+        </label>
+        <div class="bc-presets" id="bc-presets">
+          <span>set BC</span>
+          <button data-bc="0.001">0</button>
+          <button data-bc="0.25">.25</button>
+          <button data-bc="0.5">.5</button>
+          <button data-bc="0.75">.75</button>
+          <button data-bc="1.0">1</button>
+        </div>
+        <p class="note" id="family2-note" hidden>
+          Family 2 uses one width: φ<sub>A</sub> is a Gaussian on the point of interest
+          and φ<sub>B</sub> is its inverse, a near-uniform sheet with a hole.
+        </p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Team</legend>
+        <label class="row stepper"><span>A-only</span>
+          <button data-step="-1" data-target="n_a">−</button>
+          <output id="out-n_a">0</output>
+          <button data-step="1" data-target="n_a">+</button>
+        </label>
+        <label class="row stepper"><span>B-only</span>
+          <button data-step="-1" data-target="n_b">−</button>
+          <output id="out-n_b">0</output>
+          <button data-step="1" data-target="n_b">+</button>
+        </label>
+        <label class="row stepper"><span>AB</span>
+          <button data-step="-1" data-target="n_ab">−</button>
+          <output id="out-n_ab">6</output>
+          <button data-step="1" data-target="n_ab">+</button>
+        </label>
+        <label class="row slider"><span>w<sub>A</sub></span>
+          <input type="range" id="weight_a" min="0" max="1" step="0.05" value="0.5">
+          <output id="out-weight_a">0.50</output>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Deployment</legend>
+        <label class="row"><span>Start</span>
+          <select id="start">
+            <option value="home">home base</option>
+            <option value="uniform">uniform random</option>
+            <option value="manual">placed by hand</option>
+          </select>
+        </label>
+        <label class="row"><span>Seed</span>
+          <input type="number" id="seed" min="0" max="9999" value="0">
+        </label>
+        <button id="btn-reseed" class="wide">New deployment</button>
+      </fieldset>
+
+      <fieldset>
+        <legend>Show</legend>
+        <label class="check"><input type="checkbox" id="show_vor_a" checked> Voronoi A</label>
+        <label class="check"><input type="checkbox" id="show_vor_b" checked> Voronoi B</label>
+        <label class="check"><input type="checkbox" id="show_paths" checked> paths</label>
+        <label class="check"><input type="checkbox" id="show_centroids"> cell centroids</label>
+        <label class="check"><input type="checkbox" id="show_sensing"> sensing radius</label>
+        <label class="check"><input type="checkbox" id="show_home" checked> home base</label>
+      </fieldset>
+
+      <details>
+        <summary>Controller &amp; integration</summary>
+        <label class="row"><span>Law</span>
+          <select id="law">
+            <option value="centroid">centroid (monotone)</option>
+            <option value="gradient">raw gradient</option>
+          </select>
+        </label>
+        <label class="row slider"><span>grid</span>
+          <input type="range" id="grid_n" min="40" max="160" step="10" value="100">
+          <output id="out-grid_n">100</output>
+        </label>
+        <label class="row slider"><span>κ</span>
+          <input type="range" id="kappa" min="0.1" max="2" step="0.1" value="1">
+          <output id="out-kappa">1.0</output>
+        </label>
+        <label class="row slider"><span>max step</span>
+          <input type="range" id="max_step" min="0.002" max="0.05" step="0.002" value="0.01">
+          <output id="out-max_step">0.010</output>
+        </label>
+        <label class="row slider"><span>max iter</span>
+          <input type="range" id="max_iter" min="50" max="2000" step="50" value="600">
+          <output id="out-max_iter">600</output>
+        </label>
+        <label class="row slider"><span>sensing r</span>
+          <input type="range" id="sensing_radius" min="0.02" max="0.4" step="0.01" value="0.1">
+          <output id="out-sensing_radius">0.10</output>
+        </label>
+        <label class="check"><input type="checkbox" id="compute_rho" checked> compute ρ (runs the paired reference)</label>
+      </details>
+
+      <p class="status" id="status"></p>
+    </aside>
+  </main>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>

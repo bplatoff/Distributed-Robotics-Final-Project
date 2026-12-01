@@ -1,0 +1,608 @@
+/* Interactive capability-coverage simulator.
+ *
+ * The browser owns none of the model. It sends parameters to the server, which runs
+ * capcov, and draws what comes back. The one thing computed here is the Voronoi
+ * overlay, because sending a partition per animation frame would cost far more than
+ * recomputing it from a dozen points -- see cellFor().
+ */
+'use strict';
+
+const $ = (id) => document.getElementById(id);
+const api = async (path, body) => {
+  const r = await fetch(path, body === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) {
+    let detail = r.statusText;
+    try {
+      const j = await r.json();
+      if (j.detail) detail = Array.isArray(j.detail)
+        ? j.detail.map((d) => `${d.loc?.slice(-1)}: ${d.msg}`).join('; ') : j.detail;
+    } catch (_) { /* keep statusText */ }
+    throw new Error(detail);
+  }
+  return r.json();
+};
+
+// ---------------------------------------------------------------------------
+// state
+// ---------------------------------------------------------------------------
+
+const S = {
+  family: 1,
+  center_a: [0.3335, 0.5], center_b: [0.6665, 0.5], poi: [0.5, 0.5],
+  sigma_a: 0.10, sigma_b: 0.10,
+  n_a: 0, n_b: 0, n_ab: 6,
+  weight_a: 0.5,
+  start: 'home', seed: 0, positions: null,
+  grid_n: 100, law: 'centroid', kappa: 1.0, max_step: 0.01,
+  max_iter: 600, sensing_radius: 0.1, compute_rho: true,
+};
+
+let cfg = { colors: { A: '#2a78d6', B: '#eb6834' }, home: { center: [0.5, 0.05], radius: 0.05 } };
+let densityImg = null;       // Image of the server-rendered density layer
+let run = null;              // last /api/simulate response
+let frame = 0;
+let playing = false;
+let drag = null;             // {kind:'center'|'poi'|'robot', index}
+
+const stage = $('stage');
+const ctx = stage.getContext('2d');
+const costCanvas = $('costs');
+const cctx = costCanvas.getContext('2d');
+
+// world (0..1, y up) <-> canvas pixels (y down)
+const SZ = () => stage.width;
+const toPx = ([x, y]) => [x * SZ(), (1 - y) * SZ()];
+const toWorld = (px, py) => [
+  Math.min(1, Math.max(0, px / SZ())),
+  Math.min(1, Math.max(0, 1 - py / SZ())),
+];
+
+// ---------------------------------------------------------------------------
+// exact Voronoi cells by half-plane clipping
+// ---------------------------------------------------------------------------
+
+/* Clip the unit square successively against the perpendicular bisector between site i
+ * and every other site. Sutherland-Hodgman, O(n^2) for n <= 20 sites, which is far
+ * below a millisecond -- cheaper than asking the server for a partition each frame. */
+function cellFor(sites, i) {
+  let poly = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const [px, py] = sites[i];
+  for (let j = 0; j < sites.length && poly.length; j++) {
+    if (j === i) continue;
+    const [qx, qy] = sites[j];
+    // keep the side of the bisector containing site i: nx*x + ny*y <= c
+    const nx = qx - px, ny = qy - py;
+    const c = (qx * qx - px * px + qy * qy - py * py) / 2;
+    const inside = ([x, y]) => nx * x + ny * y <= c;
+    const cut = (a, b) => {
+      const da = nx * a[0] + ny * a[1] - c;
+      const db = nx * b[0] + ny * b[1] - c;
+      const t = da / (da - db);
+      return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+    };
+    const next = [];
+    for (let k = 0; k < poly.length; k++) {
+      const a = poly[k], b = poly[(k + 1) % poly.length];
+      const ia = inside(a), ib = inside(b);
+      if (ia) next.push(a);
+      if (ia !== ib) next.push(cut(a, b));
+    }
+    poly = next;
+  }
+  return poly;
+}
+
+// ---------------------------------------------------------------------------
+// drawing
+// ---------------------------------------------------------------------------
+
+const SIZE = { A: 7, B: 4.5, AB: 11 };
+
+function marker(g, kind, x, y) {
+  const r = SIZE[kind];
+  g.beginPath();
+  if (kind === 'circle' || kind === 'A') g.arc(x, y, r, 0, 2 * Math.PI);
+  else if (kind === 'B') g.rect(x - r, y - r, 2 * r, 2 * r);
+  else {
+    for (let i = 0; i < 10; i++) {
+      const rr = i % 2 ? r * 0.45 : r;
+      const a = -Math.PI / 2 + i * Math.PI / 5;
+      const fn = i ? 'lineTo' : 'moveTo';
+      g[fn](x + rr * Math.cos(a), y + rr * Math.sin(a));
+    }
+    g.closePath();
+  }
+}
+
+function positionsAt(f) {
+  if (!run) return null;
+  return run.trajectory[Math.min(f, run.trajectory.length - 1)];
+}
+
+function draw() {
+  const n = SZ();
+  ctx.clearRect(0, 0, n, n);
+  if (densityImg) ctx.drawImage(densityImg, 0, 0, n, n);
+
+  // home base
+  if ($('show_home').checked && S.start !== 'manual') {
+    const [hx, hy] = toPx(cfg.home.center);
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = '#8a8980';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(hx, hy, cfg.home.radius * n, 0, 2 * Math.PI); ctx.stroke();
+    ctx.restore();
+  }
+
+  const pos = positionsAt(frame) || (S.positions || []);
+  const types = run ? run.types : teamTypes();
+
+  // Voronoi, one partition per capability among its carriers
+  if (pos.length) {
+    for (const cap of ['A', 'B']) {
+      if (!$(`show_vor_${cap.toLowerCase()}`).checked) continue;
+      const idx = [];
+      types.forEach((t, i) => { if (t === cap || t === 'AB') idx.push(i); });
+      if (idx.length < 2) continue;
+      const sites = idx.map((i) => pos[i]);
+      ctx.save();
+      ctx.strokeStyle = cfg.colors[cap];
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 1;
+      for (let i = 0; i < sites.length; i++) {
+        const poly = cellFor(sites, i);
+        if (poly.length < 3) continue;
+        ctx.beginPath();
+        poly.forEach((p, k) => { const [x, y] = toPx(p); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+        ctx.closePath();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  // paths
+  if (run && $('show_paths').checked && frame > 0) {
+    ctx.save();
+    ctx.strokeStyle = '#8a8980'; ctx.globalAlpha = 0.6; ctx.lineWidth = 1;
+    for (let i = 0; i < run.types.length; i++) {
+      ctx.beginPath();
+      for (let f = 0; f <= frame; f++) {
+        const [x, y] = toPx(run.trajectory[f][i]);
+        f ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // sensing discs
+  if (pos.length && $('show_sensing').checked) {
+    ctx.save(); ctx.globalAlpha = 0.09;
+    pos.forEach((p, i) => {
+      const [x, y] = toPx(p);
+      ctx.fillStyle = types[i] === 'B' ? cfg.colors.B : cfg.colors.A;
+      ctx.beginPath(); ctx.arc(x, y, S.sensing_radius * n, 0, 2 * Math.PI); ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  // cell centroids of the settled configuration
+  if (run && $('show_centroids').checked && frame === run.trajectory.length - 1) {
+    ctx.save();
+    for (const cap of ['A', 'B']) {
+      const cs = run.centroids[cap]; if (!cs) continue;
+      ctx.fillStyle = cfg.colors[cap];
+      cs.forEach((c) => {
+        const [x, y] = toPx(c);
+        ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 2 * Math.PI); ctx.fill();
+      });
+    }
+    ctx.restore();
+  }
+
+  // robots, largest marker first so co-located ones stay visible
+  for (const kind of ['AB', 'A', 'B']) {
+    pos.forEach((p, i) => {
+      if (types[i] !== kind) return;
+      const [x, y] = toPx(p);
+      marker(ctx, kind, x, y);
+      ctx.fillStyle = '#0b0b0b';
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6;
+      ctx.stroke(); ctx.fill();
+    });
+  }
+
+  // density drag handles
+  for (const h of handles()) {
+    const [x, y] = toPx(h.p);
+    ctx.save();
+    ctx.strokeStyle = cfg.colors[h.cap] || '#0b0b0b';
+    ctx.fillStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, 6, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - 3, y); ctx.lineTo(x + 3, y);
+    ctx.moveTo(x, y - 3); ctx.lineTo(x, y + 3); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function handles() {
+  return S.family === 2
+    ? [{ kind: 'poi', p: S.poi, cap: 'A' }]
+    : [{ kind: 'center_a', p: S.center_a, cap: 'A' },
+       { kind: 'center_b', p: S.center_b, cap: 'B' }];
+}
+
+function teamTypes() {
+  return [...Array(S.n_a).fill('A'), ...Array(S.n_b).fill('B'), ...Array(S.n_ab).fill('AB')];
+}
+
+function drawCosts() {
+  const w = costCanvas.width, h = costCanvas.height;
+  cctx.clearRect(0, 0, w, h);
+  if (!run) return;
+  const series = [
+    ['A', run.cost_history.A, cfg.colors.A],
+    ['B', run.cost_history.B, cfg.colors.B],
+    ['H', run.total_history, '#0b0b0b'],
+  ].filter(([, v]) => v && v.length);
+  if (!series.length) return;
+
+  const all = series.flatMap(([, v]) => v).filter((v) => v > 0);
+  const lo = Math.log10(Math.min(...all)), hi = Math.log10(Math.max(...all));
+  const N = run.total_history.length;
+  const pad = { l: 42, r: 8, t: 10, b: 18 };
+  const X = (i) => pad.l + (i / Math.max(1, N - 1)) * (w - pad.l - pad.r);
+  const Y = (v) => pad.t + (1 - (Math.log10(Math.max(v, 1e-12)) - lo) / Math.max(1e-9, hi - lo))
+                   * (h - pad.t - pad.b);
+
+  cctx.strokeStyle = '#e4e3df'; cctx.lineWidth = 1;
+  cctx.beginPath(); cctx.moveTo(pad.l, pad.t); cctx.lineTo(pad.l, h - pad.b);
+  cctx.lineTo(w - pad.r, h - pad.b); cctx.stroke();
+
+  cctx.font = '10px -apple-system, system-ui, sans-serif';
+  cctx.fillStyle = '#8a8980'; cctx.textAlign = 'right';
+  cctx.fillText(Math.pow(10, hi).toExponential(1), pad.l - 4, pad.t + 8);
+  cctx.fillText(Math.pow(10, lo).toExponential(1), pad.l - 4, h - pad.b);
+
+  for (const [, vals, color] of series) {
+    cctx.beginPath(); cctx.strokeStyle = color; cctx.lineWidth = 1.5;
+    vals.forEach((v, i) => { const x = X(i), y = Y(v); i ? cctx.lineTo(x, y) : cctx.moveTo(x, y); });
+    cctx.stroke();
+  }
+
+  const fx = X(Math.min(frame, N - 1));
+  cctx.save(); cctx.setLineDash([3, 3]); cctx.strokeStyle = '#52514e';
+  cctx.beginPath(); cctx.moveTo(fx, pad.t); cctx.lineTo(fx, h - pad.b); cctx.stroke();
+  cctx.restore();
+
+  // Legend right-aligned: the curves start high on the left, so a left-aligned
+  // legend sits on top of them.
+  cctx.textAlign = 'right';
+  let lx = w - pad.r - 8;
+  for (const [name, , color] of [...series].reverse()) {
+    cctx.fillStyle = color;
+    cctx.fillText(name === 'H' ? 'H' : `H${name}`, lx, pad.t + 8);
+    lx -= 24;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// server calls
+// ---------------------------------------------------------------------------
+
+let densityTimer = null;
+function refreshDensity(delay = 0) {
+  clearTimeout(densityTimer);
+  densityTimer = setTimeout(async () => {
+    try {
+      const body = await api('/api/density', {
+        family: S.family, center_a: S.center_a, center_b: S.center_b,
+        sigma_a: S.sigma_a, sigma_b: S.sigma_b, poi: S.poi,
+        grid_n: S.grid_n, px: 560,
+      });
+      const img = new Image();
+      img.onload = () => { densityImg = img; draw(); };
+      img.src = 'data:image/png;base64,' + body.png;
+      $('ro-bc').textContent = body.bc.toFixed(3);
+      status('');
+    } catch (e) { status(e.message, true); }
+  }, delay);
+}
+
+async function simulate() {
+  $('btn-run').disabled = true;
+  status('simulating…');
+  try {
+    const req = { ...S, weight_b: 1 - S.weight_a };
+    if (S.start !== 'manual') delete req.positions;
+    run = await api('/api/simulate', req);
+    frame = run.trajectory.length - 1;
+    $('frame').max = run.trajectory.length - 1;
+    $('frame').value = frame;
+    $('frame').disabled = false;
+    $('btn-play').disabled = false;
+    S.positions = run.start;
+    showMetrics();
+    draw(); drawCosts();
+    status(run.converged ? `converged in ${run.steps} steps`
+                         : `hit the iteration cap at ${run.steps} steps`);
+    play(true);
+  } catch (e) {
+    status(e.message, true);
+  } finally {
+    $('btn-run').disabled = false;
+  }
+}
+
+function showMetrics() {
+  const f = (v, d = 4) => (v === undefined || v === null ? '—' : v.toFixed(d));
+  $('ro-bc').textContent = f(run.bc, 3);
+  $('ro-h').textContent = f(run.H);
+  $('ro-ha').textContent = f(run.costs.A);
+  $('ro-hb').textContent = f(run.costs.B);
+  $('ro-cova').textContent = f(run.covered.A, 3);
+  $('ro-covb').textContent = f(run.covered.B, 3);
+  $('ro-steps').textContent = run.steps;
+  const r = run.rho || {};
+  $('ro-rho').textContent = f(r.total, 3);
+  $('ro-rhoa').textContent = f(r.A, 3);
+  $('ro-rhob').textContent = f(r.B, 3);
+
+  const a = run.allocation;
+  const shared = a.primary.length;
+  $('alloc').textContent = shared
+    ? `shared robots → ${a.primary.join('')}   `
+      + `effective: A=${a.n_eff_A} B=${a.n_eff_B}   imbalance ${a.imbalance}`
+      + (a.n_split ? `   (${a.n_split} serving both)` : '')
+    : 'no shared robots — nothing to allocate';
+}
+
+// ---------------------------------------------------------------------------
+// playback
+// ---------------------------------------------------------------------------
+
+function play(fromStart) {
+  if (!run) return;
+  if (fromStart) frame = 0;
+  playing = true;
+  $('btn-play').textContent = '❚❚';
+  const tick = () => {
+    if (!playing) return;
+    frame += 1;
+    if (frame >= run.trajectory.length) { frame = run.trajectory.length - 1; stop(); }
+    $('frame').value = frame;
+    updateFrameLabel();
+    draw(); drawCosts();
+    if (playing) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+function stop() { playing = false; $('btn-play').textContent = '▶'; }
+
+function updateFrameLabel() {
+  $('frame-label').textContent = run ? `${frame} / ${run.trajectory.length - 1}` : '—';
+}
+
+// ---------------------------------------------------------------------------
+// dragging
+// ---------------------------------------------------------------------------
+
+function hit(px, py) {
+  const n = SZ();
+  for (const h of handles()) {
+    const [x, y] = toPx(h.p);
+    if ((x - px) ** 2 + (y - py) ** 2 < 100) return { kind: h.kind };
+  }
+  const pos = positionsAt(0) || S.positions;
+  if (pos) {
+    for (let i = pos.length - 1; i >= 0; i--) {
+      const [x, y] = toPx(pos[i]);
+      if ((x - px) ** 2 + (y - py) ** 2 < 90) return { kind: 'robot', index: i };
+    }
+  }
+  return null;
+}
+
+stage.addEventListener('pointerdown', (e) => {
+  const r = stage.getBoundingClientRect();
+  const px = (e.clientX - r.left) * stage.width / r.width;
+  const py = (e.clientY - r.top) * stage.height / r.height;
+  drag = hit(px, py);
+  if (drag) { stage.setPointerCapture(e.pointerId); stop(); }
+});
+
+stage.addEventListener('pointermove', (e) => {
+  const r = stage.getBoundingClientRect();
+  const px = (e.clientX - r.left) * stage.width / r.width;
+  const py = (e.clientY - r.top) * stage.height / r.height;
+  if (!drag) { stage.style.cursor = hit(px, py) ? 'grab' : 'default'; return; }
+  stage.style.cursor = 'grabbing';
+  const w = toWorld(px, py);
+
+  if (drag.kind === 'robot') {
+    // Hand-placing a robot means the deployment is no longer seed-derived.
+    if (!S.positions) S.positions = (positionsAt(0) || []).map((p) => p.slice());
+    S.positions[drag.index] = w;
+    if (S.start !== 'manual') { S.start = 'manual'; $('start').value = 'manual'; }
+    if (run) { run = null; resetPlayback(); }
+    draw();
+  } else {
+    S[drag.kind === 'poi' ? 'poi' : drag.kind] = w;
+    refreshDensity(25);
+    draw();
+  }
+});
+
+const endDrag = (e) => {
+  if (!drag) return;
+  try { stage.releasePointerCapture(e.pointerId); } catch (_) {}
+  drag = null; stage.style.cursor = 'default';
+  refreshDensity(0);
+};
+stage.addEventListener('pointerup', endDrag);
+stage.addEventListener('pointercancel', endDrag);
+
+// ---------------------------------------------------------------------------
+// controls
+// ---------------------------------------------------------------------------
+
+function resetPlayback() {
+  frame = 0; stop();
+  $('frame').value = 0; $('frame').max = 0; $('frame').disabled = true;
+  $('btn-play').disabled = true;
+  updateFrameLabel();
+  drawCosts();
+}
+
+function status(msg, isError = false) {
+  const el = $('status');
+  el.textContent = msg;
+  el.classList.toggle('error', isError);
+}
+
+function syncFamilyUI() {
+  const f2 = S.family === 2;
+  $('row-sigma_b').hidden = f2;
+  $('bc-presets').hidden = f2;
+  $('family2-note').hidden = !f2;
+}
+
+function bindSlider(id, fmt = (v) => v.toFixed(2), after = null) {
+  const el = $(id), out = $(`out-${id}`);
+  const apply = () => {
+    S[id] = parseFloat(el.value);
+    out.textContent = fmt(S[id]);
+    if (after) after();
+  };
+  el.addEventListener('input', apply);
+  apply();
+}
+
+function init() {
+  bindSlider('sigma_a', (v) => v.toFixed(3), () => refreshDensity(25));
+  bindSlider('sigma_b', (v) => v.toFixed(3), () => refreshDensity(25));
+  bindSlider('weight_a', (v) => v.toFixed(2));
+  bindSlider('kappa', (v) => v.toFixed(1));
+  bindSlider('max_step', (v) => v.toFixed(3));
+  bindSlider('max_iter', (v) => String(v));
+  bindSlider('sensing_radius', (v) => v.toFixed(2), draw);
+  bindSlider('grid_n', (v) => String(v), () => {
+    $('fn-grid').textContent = `${S.grid_n}×${S.grid_n}`;
+    refreshDensity(60);
+  });
+
+  $('family').addEventListener('change', (e) => {
+    S.family = parseInt(e.target.value, 10);
+    syncFamilyUI(); refreshDensity(0); draw();
+  });
+
+  for (const id of ['n_a', 'n_b', 'n_ab']) $(`out-${id}`).textContent = S[id];
+  document.querySelectorAll('.row.stepper button').forEach((b) => {
+    b.addEventListener('click', (e) => {
+      e.preventDefault();
+      const t = b.dataset.target;
+      S[t] = Math.max(0, Math.min(20, S[t] + parseInt(b.dataset.step, 10)));
+      $(`out-${t}`).textContent = S[t];
+      S.positions = null;              // team size changed: redraw the deployment
+      if (S.start === 'manual') { S.start = 'home'; $('start').value = 'home'; }
+      run = null; resetPlayback(); draw();
+    });
+  });
+
+  $('start').addEventListener('change', (e) => {
+    S.start = e.target.value;
+    if (S.start !== 'manual') S.positions = null;
+    run = null; resetPlayback(); draw();
+  });
+  $('seed').addEventListener('change', (e) => {
+    S.seed = parseInt(e.target.value, 10) || 0;
+    S.positions = null; run = null; resetPlayback(); draw();
+  });
+  $('btn-reseed').addEventListener('click', () => {
+    S.seed = Math.floor(Math.random() * 10000);
+    $('seed').value = S.seed;
+    if (S.start === 'manual') { S.start = 'home'; $('start').value = 'home'; }
+    S.positions = null; run = null; resetPlayback(); simulate();
+  });
+
+  $('law').addEventListener('change', (e) => { S.law = e.target.value; });
+  $('compute_rho').addEventListener('change', (e) => { S.compute_rho = e.target.checked; });
+
+  document.querySelectorAll('#show_vor_a,#show_vor_b,#show_paths,#show_centroids,#show_sensing,#show_home')
+    .forEach((c) => c.addEventListener('change', draw));
+
+  $('btn-run').addEventListener('click', () => simulate());
+  $('btn-play').addEventListener('click', () => {
+    if (playing) stop();
+    else play(frame >= run.trajectory.length - 1);
+  });
+  $('frame').addEventListener('input', (e) => {
+    stop(); frame = parseInt(e.target.value, 10);
+    updateFrameLabel(); draw(); drawCosts();
+  });
+
+  // "set BC" buttons place the two centres symmetrically, using the separation the
+  // server derives from the paper's inversion formula.
+  document.querySelectorAll('#bc-presets button').forEach((b) => {
+    b.addEventListener('click', (e) => {
+      e.preventDefault();
+      const d = cfg.d_for_bc[b.dataset.bc];
+      if (d === undefined) return;
+      S.center_a = [0.5 - d / 2, 0.5];
+      S.center_b = [0.5 + d / 2, 0.5];
+      refreshDensity(0); draw();
+    });
+  });
+
+  $('preset').addEventListener('change', async (e) => {
+    const p = presetsById[e.target.value];
+    if (!p) return;
+    Object.assign(S, {
+      family: p.family, n_a: p.n_a, n_b: p.n_b, n_ab: p.n_ab,
+      sigma_a: p.sigma_a, sigma_b: p.sigma_b, start: p.start, positions: null,
+    });
+    if (p.center_a) { S.center_a = p.center_a; S.center_b = p.center_b; }
+    if (p.poi) S.poi = p.poi;
+    syncFromState();
+    run = null; resetPlayback();
+    refreshDensity(0);
+    simulate();
+  });
+}
+
+function syncFromState() {
+  $('family').value = String(S.family);
+  $('sigma_a').value = S.sigma_a; $('out-sigma_a').textContent = S.sigma_a.toFixed(3);
+  $('sigma_b').value = S.sigma_b; $('out-sigma_b').textContent = S.sigma_b.toFixed(3);
+  $('start').value = S.start;
+  for (const id of ['n_a', 'n_b', 'n_ab']) $(`out-${id}`).textContent = S[id];
+  syncFamilyUI();
+}
+
+let presetsById = {};
+
+(async function main() {
+  init();
+  syncFamilyUI();
+  try {
+    cfg = await api('/api/config');
+    document.documentElement.style.setProperty('--cap-a', cfg.colors.A);
+    document.documentElement.style.setProperty('--cap-b', cfg.colors.B);
+    const list = await (await fetch('/api/presets')).json();
+    presetsById = Object.fromEntries(list.map((p) => [p.id, p]));
+    const sel = $('preset');
+    for (const p of list) {
+      const o = document.createElement('option');
+      o.value = p.id; o.textContent = p.label;
+      sel.appendChild(o);
+    }
+  } catch (e) { status(e.message, true); }
+  refreshDensity(0);
+  draw();
+  simulate();
+})();
