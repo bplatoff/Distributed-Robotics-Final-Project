@@ -52,6 +52,9 @@ header h1 {
 }
 .ro:last-of-type { margin-right: 20px; }   /* room for the info button */
 .ro .k { font-size: 10px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
+/* Greek labels opt out of the uppercase transform: it turns rho into capital Rho,
+   which is indistinguishable from a Latin P. */
+.ro .k.sym { text-transform: none; font-size: 11px; }
 .ro .v { font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; }
 
 /* --- layout --------------------------------------------------------------- */
