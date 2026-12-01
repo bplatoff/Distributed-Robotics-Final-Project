@@ -55,7 +55,30 @@ const cctx = costCanvas.getContext('2d');
 /* The canvas is sized by CSS from the available viewport height, so its backing store
  * has to follow. Matching it to the displayed size (times the device pixel ratio) keeps
  * the drawing crisp at any window size; everything below then works in CSS pixels. */
+/* Size the square canvas from the height actually left over, rather than from a
+ * hand-tuned constant in the stylesheet. Measuring the chrome keeps the whole tool in
+ * one viewport across font sizes, zoom levels and browsers, and stops a two-line
+ * allocation sentence pushing the page into scrolling. */
+function sizeStage() {
+  const app = document.querySelector('.app');
+  const col = document.querySelector('.stage');
+  const wrap = document.querySelector('.canvas-wrap');
+  const cs = getComputedStyle(app);
+  let used = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)
+           + document.querySelector('header').offsetHeight
+           + parseFloat(getComputedStyle(app).gap || 0);
+  for (const child of col.children) {
+    if (child === wrap) continue;
+    const m = getComputedStyle(child);
+    used += child.offsetHeight + parseFloat(m.marginTop) + parseFloat(m.marginBottom);
+  }
+  const avail = window.innerHeight - used - 4;          // 4px of breathing room
+  const size = Math.max(260, Math.min(560, Math.floor(avail)));
+  document.documentElement.style.setProperty('--stage-w', size + 'px');
+}
+
 function fitCanvases() {
+  sizeStage();
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   for (const [el, g] of [[stage, ctx], [costCanvas, cctx]]) {
     const w = el.clientWidth, h = el.clientHeight;
@@ -357,6 +380,35 @@ async function simulate() {
   }
 }
 
+/* The allocation used to be printed as a bare string like "ABAABB", which is the
+ * per-robot record but tells a reader nothing without a key. Say it in words instead,
+ * and keep the raw string on the tooltip for anyone who wants it. */
+function allocationText(a) {
+  const n = a.primary.length;
+  if (!n) return 'No shared robots in this team, so there is nothing to allocate.';
+
+  const plural = (k) => (k === 1 ? 'robot' : 'robots');
+  const toA = a.primary.filter((c) => c === 'A').length;
+  const toB = a.primary.filter((c) => c === 'B').length;
+  const both = a.n_split;
+
+  let split;
+  if (both === n) {
+    split = `all ${n} serve both capabilities at once`;
+  } else {
+    const bits = [];
+    if (toA) bits.push(`${toA} committed to A`);
+    if (toB) bits.push(`${toB} committed to B`);
+    if (both) bits.push(`${both} serve both`);
+    const verdict = a.imbalance === 0 ? ', an even split' : `, uneven by ${a.imbalance}`;
+    split = bits.join(', ') + verdict;
+  }
+
+  return `${n} shared ${plural(n)}: ${split}. `
+       + `Capability A ends up covered by ${a.n_eff_A} ${plural(a.n_eff_A)}, `
+       + `B by ${a.n_eff_B}.`;
+}
+
 function showMetrics() {
   const f = (v, d = 4) => (v === undefined || v === null ? '—' : v.toFixed(d));
   $('ro-bc').textContent = f(run.bc, 3);
@@ -371,13 +423,12 @@ function showMetrics() {
   $('ro-rhoa').textContent = f(r.A, 3);
   $('ro-rhob').textContent = f(r.B, 3);
 
-  const a = run.allocation;
-  const shared = a.primary.length;
-  $('alloc').textContent = shared
-    ? `shared robots → ${a.primary.join('')}   `
-      + `effective: A=${a.n_eff_A} B=${a.n_eff_B}   imbalance ${a.imbalance}`
-      + (a.n_split ? `   (${a.n_split} serving both)` : '')
-    : 'no shared robots — nothing to allocate';
+  const el = $('alloc');
+  el.textContent = allocationText(run.allocation);
+  el.title = run.allocation.primary.length
+    ? `Per shared robot, in team order: ${run.allocation.primary.join(' ')}`
+      + '   (A or B = the capability it committed to, = serves both)'
+    : '';
 }
 
 // ---------------------------------------------------------------------------
