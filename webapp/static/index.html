@@ -83,13 +83,13 @@
 
     <aside class="panel">
 
-      <fieldset>
-        <legend>Preset</legend>
+      <section class="box">
+        <h2 class="box-title">Preset</h2>
         <select id="preset"><option value="">— paper conditions —</option></select>
-      </fieldset>
+      </section>
 
-      <fieldset>
-        <legend>Densities</legend>
+      <section class="box">
+        <h2 class="box-title">Densities</h2>
         <label class="row"><span>Family</span>
           <select id="family">
             <option value="1">1 — two Gaussians</option>
@@ -116,10 +116,10 @@
           Family 2 uses one width: φ<sub>A</sub> is a Gaussian on the point of interest
           and φ<sub>B</sub> is its inverse, a near-uniform sheet with a hole.
         </p>
-      </fieldset>
+      </section>
 
-      <fieldset>
-        <legend>Team</legend>
+      <section class="box">
+        <h2 class="box-title">Team</h2>
         <label class="row stepper"><span>A-only</span>
           <button data-step="-1" data-target="n_a">−</button>
           <output id="out-n_a">0</output>
@@ -139,10 +139,10 @@
           <input type="range" id="weight_a" min="0" max="1" step="0.05" value="0.5">
           <output id="out-weight_a">0.50</output>
         </label>
-      </fieldset>
+      </section>
 
-      <fieldset>
-        <legend>Deployment</legend>
+      <section class="box">
+        <h2 class="box-title">Deployment</h2>
         <label class="row"><span>Start</span>
           <select id="start">
             <option value="home">home base</option>
@@ -154,20 +154,20 @@
           <input type="number" id="seed" min="0" max="9999" value="0">
         </label>
         <button id="btn-reseed" class="wide">New deployment</button>
-      </fieldset>
+      </section>
 
-      <fieldset>
-        <legend>Show</legend>
+      <section class="box">
+        <h2 class="box-title">Show</h2>
         <label class="check"><input type="checkbox" id="show_vor_a" checked> Voronoi A</label>
         <label class="check"><input type="checkbox" id="show_vor_b" checked> Voronoi B</label>
         <label class="check"><input type="checkbox" id="show_paths" checked> paths</label>
         <label class="check"><input type="checkbox" id="show_centroids"> cell centroids</label>
         <label class="check"><input type="checkbox" id="show_sensing"> sensing radius</label>
         <label class="check"><input type="checkbox" id="show_home" checked> home base</label>
-      </fieldset>
+      </section>
 
-      <fieldset>
-        <legend>Controller &amp; integration</legend>
+      <section class="box">
+        <h2 class="box-title">Controller &amp; integration</h2>
         <label class="row"><span>Law</span>
           <select id="law">
             <option value="centroid">centroid (monotone)</option>
@@ -195,7 +195,7 @@
           <output id="out-sensing_radius">0.10</output>
         </label>
         <label class="check"><input type="checkbox" id="compute_rho" checked> compute ρ (runs the paired reference)</label>
-      </fieldset>
+      </section>
 
       <p class="status" id="status"></p>
     </aside>
