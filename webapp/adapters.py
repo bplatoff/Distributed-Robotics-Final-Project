@@ -92,6 +92,25 @@ class DensityRequest(BaseModel):
     px: int = Field(560, ge=120, le=1600)    # rendered size in pixels
 
 
+class StartRequest(BaseModel):
+    """Parameters that determine seed-derived starting robot positions."""
+
+    n_a: int = Field(0, ge=0, le=20)
+    n_b: int = Field(0, ge=0, le=20)
+    n_ab: int = Field(6, ge=0, le=20)
+    start: Literal["home", "uniform"] = "home"
+    seed: int = Field(0, ge=0, le=10_000)
+
+
+def preview_start_positions(req: StartRequest) -> list[list[float]]:
+    """Initial robot positions for previewing a deployment before running."""
+    n = req.n_a + req.n_b + req.n_ab
+    if n == 0:
+        return []
+    pos = initial_positions(n, req.seed, req.start)
+    return np.clip(pos, 0.0, 1.0).round(6).tolist()
+
+
 def build_densities(req: DensityRequest | SimRequest, grid: Grid) -> dict[str, np.ndarray]:
     """The density pair for a request. The single place families are dispatched."""
     if req.family == 2:

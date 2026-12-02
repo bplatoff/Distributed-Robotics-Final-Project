@@ -46,6 +46,8 @@ let run = null;              // last /api/simulate response
 let frame = 0;
 let playing = false;
 let drag = null;             // {kind:'center'|'poi'|'robot', index}
+let simToken = 0;
+let startToken = 0;
 
 const stage = $('stage');
 const ctx = stage.getContext('2d');
@@ -168,8 +170,8 @@ function draw() {
   ctx.clearRect(0, 0, n, n);
   if (densityImg) ctx.drawImage(densityImg, 0, 0, n, n);
 
-  // home base
-  if ($('show_home').checked && S.start !== 'manual') {
+  // home base (only visualized when deploying from home base)
+  if ($('show_home').checked && S.start === 'home') {
     const [hx, hy] = toPx(cfg.home.center);
     ctx.save();
     ctx.setLineDash([3, 3]);
@@ -357,12 +359,16 @@ function refreshDensity(delay = 0) {
 }
 
 async function simulate() {
+  const token = ++simToken;
+  startToken += 1;
   $('btn-run').disabled = true;
   status('simulating…');
   try {
     const req = { ...S, weight_b: 1 - S.weight_a };
     if (S.start !== 'manual') delete req.positions;
-    run = await api('/api/simulate', req);
+    const res = await api('/api/simulate', req);
+    if (token !== simToken) return;
+    run = res;
     frame = run.trajectory.length - 1;
     $('frame').max = run.trajectory.length - 1;
     $('frame').value = frame;
@@ -376,9 +382,71 @@ async function simulate() {
            !run.converged);
     play(true);
   } catch (e) {
-    status(e.message, true);
+    if (token === simToken) status(e.message, true);
   } finally {
-    $('btn-run').disabled = false;
+    if (token === simToken) $('btn-run').disabled = false;
+  }
+}
+
+const RUN_READOUT_IDS = [
+  'ro-h', 'ro-ha', 'ro-hb',
+  'ro-rho', 'ro-rhoa', 'ro-rhob',
+  'ro-cova', 'ro-covb', 'ro-steps',
+];
+
+function clearRunMetrics() {
+  for (const id of RUN_READOUT_IDS) $(id).textContent = '—';
+  const el = $('alloc');
+  el.textContent = '—';
+  el.title = '';
+}
+
+function invalidateRun() {
+  simToken += 1;
+  $('btn-run').disabled = false;
+  if (run) {
+    run = null;
+    resetPlayback();
+  }
+  clearRunMetrics();
+  status('');
+}
+
+function scatterManualPositions() {
+  const n = S.n_a + S.n_b + S.n_ab;
+  const margin = 0.04;
+  const span = 1 - 2 * margin;
+  S.positions = Array.from({ length: n }, () => [
+    margin + Math.random() * span,
+    margin + Math.random() * span,
+  ]);
+}
+
+async function refreshStartPositions() {
+  const token = ++startToken;
+  const n = S.n_a + S.n_b + S.n_ab;
+  if (n === 0) {
+    S.positions = [];
+    draw();
+    return;
+  }
+  if (S.start === 'manual') {
+    scatterManualPositions();
+    draw();
+    return;
+  }
+  S.positions = null;
+  draw();
+  try {
+    const body = await api('/api/start', {
+      n_a: S.n_a, n_b: S.n_b, n_ab: S.n_ab,
+      start: S.start, seed: S.seed,
+    });
+    if (token !== startToken) return;
+    S.positions = body.positions;
+    draw();
+  } catch (e) {
+    if (token === startToken) status(e.message, true);
   }
 }
 
@@ -464,16 +532,17 @@ function updateFrameLabel() {
 // ---------------------------------------------------------------------------
 
 function hit(px, py) {
-  const n = SZ();
   for (const h of handles()) {
     const [x, y] = toPx(h.p);
     if ((x - px) ** 2 + (y - py) ** 2 < 100) return { kind: h.kind };
   }
-  const pos = positionsAt(0) || S.positions;
-  if (pos) {
-    for (let i = pos.length - 1; i >= 0; i--) {
-      const [x, y] = toPx(pos[i]);
-      if ((x - px) ** 2 + (y - py) ** 2 < 90) return { kind: 'robot', index: i };
+  if (S.start === 'manual') {
+    const pos = positionsAt(frame) || S.positions;
+    if (pos) {
+      for (let i = pos.length - 1; i >= 0; i--) {
+        const [x, y] = toPx(pos[i]);
+        if ((x - px) ** 2 + (y - py) ** 2 < 90) return { kind: 'robot', index: i };
+      }
     }
   }
   return null;
@@ -494,14 +563,16 @@ stage.addEventListener('pointermove', (e) => {
   const w = toWorld(px, py);
 
   if (drag.kind === 'robot') {
-    // Hand-placing a robot means the deployment is no longer seed-derived.
-    if (!S.positions) S.positions = (positionsAt(0) || []).map((p) => p.slice());
+    if (S.start !== 'manual') return;
+    if (!S.positions || S.positions.length !== teamTypes().length) {
+      S.positions = (positionsAt(0) || []).map((p) => p.slice());
+    }
     S.positions[drag.index] = w;
-    if (S.start !== 'manual') { S.start = 'manual'; $('start').value = 'manual'; }
-    if (run) { run = null; resetPlayback(); }
+    invalidateRun();
     draw();
   } else {
     S[drag.kind === 'poi' ? 'poi' : drag.kind] = w;
+    invalidateRun();
     refreshDensity(25);
     draw();
   }
@@ -509,9 +580,10 @@ stage.addEventListener('pointermove', (e) => {
 
 const endDrag = (e) => {
   if (!drag) return;
+  const wasRobot = drag.kind === 'robot';
   try { stage.releasePointerCapture(e.pointerId); } catch (_) {}
   drag = null; stage.style.cursor = 'default';
-  refreshDensity(0);
+  if (!wasRobot) refreshDensity(0);
 };
 stage.addEventListener('pointerup', endDrag);
 stage.addEventListener('pointercancel', endDrag);
@@ -546,32 +618,52 @@ function syncFamilyUI() {
   $('family2-note').hidden = !f2;
 }
 
+function syncStartUI() {
+  const isHome = S.start === 'home';
+  $('row-show_home').classList.toggle('is-disabled', !isHome);
+  $('show_home').disabled = !isHome;
+  $('hint').textContent = S.start === 'manual'
+    ? 'drag the density centres and the robots'
+    : 'drag the density centres';
+}
+
 function bindSlider(id, fmt = (v) => v.toFixed(2), after = null) {
   const el = $(id), out = $(`out-${id}`);
-  const apply = () => {
+  const read = () => {
     S[id] = parseFloat(el.value);
     out.textContent = fmt(S[id]);
-    if (after) after();
   };
-  el.addEventListener('input', apply);
-  apply();
+  el.addEventListener('input', () => {
+    read();
+    if (after) after();
+  });
+  read();
 }
 
 function init() {
-  bindSlider('sigma_a', (v) => v.toFixed(3), () => refreshDensity(25));
-  bindSlider('sigma_b', (v) => v.toFixed(3), () => refreshDensity(25));
-  bindSlider('weight_a', (v) => v.toFixed(2));
-  bindSlider('kappa', (v) => v.toFixed(1));
-  bindSlider('max_step', (v) => v.toFixed(3));
-  bindSlider('max_iter', (v) => String(v));
-  bindSlider('sensing_radius', (v) => v.toFixed(2), draw);
+  bindSlider('sigma_a', (v) => v.toFixed(3), () => { invalidateRun(); refreshDensity(25); draw(); });
+  bindSlider('sigma_b', (v) => v.toFixed(3), () => { invalidateRun(); refreshDensity(25); draw(); });
+  bindSlider('weight_a', (v) => v.toFixed(2), () => {
+    $('out-weight_b').textContent = (1 - S.weight_a).toFixed(2);
+    invalidateRun();
+    draw();
+  });
+  $('out-weight_b').textContent = (1 - S.weight_a).toFixed(2);
+  bindSlider('kappa', (v) => v.toFixed(1), () => { invalidateRun(); draw(); });
+  bindSlider('max_step', (v) => v.toFixed(3), () => { invalidateRun(); draw(); });
+  bindSlider('max_iter', (v) => String(v), () => { invalidateRun(); draw(); });
+  bindSlider('sensing_radius', (v) => v.toFixed(2), () => { invalidateRun(); draw(); });
   bindSlider('grid_n', (v) => String(v), () => {
     $('fn-grid').textContent = `${S.grid_n}×${S.grid_n}`;
+    invalidateRun();
     refreshDensity(60);
+    draw();
   });
+  $('fn-grid').textContent = `${S.grid_n}×${S.grid_n}`;
 
   $('family').addEventListener('change', (e) => {
     S.family = parseInt(e.target.value, 10);
+    invalidateRun();
     syncFamilyUI(); refreshDensity(0); draw();
   });
 
@@ -582,30 +674,36 @@ function init() {
       const t = b.dataset.target;
       S[t] = Math.max(0, Math.min(20, S[t] + parseInt(b.dataset.step, 10)));
       $(`out-${t}`).textContent = S[t];
-      S.positions = null;              // team size changed: redraw the deployment
-      if (S.start === 'manual') { S.start = 'home'; $('start').value = 'home'; }
-      run = null; resetPlayback(); draw();
+      invalidateRun();
+      refreshStartPositions();
     });
   });
 
   $('start').addEventListener('change', (e) => {
     S.start = e.target.value;
-    if (S.start !== 'manual') S.positions = null;
-    run = null; resetPlayback(); draw();
+    invalidateRun();
+    syncStartUI();
+    refreshStartPositions();
   });
   $('seed').addEventListener('change', (e) => {
-    S.seed = parseInt(e.target.value, 10) || 0;
-    S.positions = null; run = null; resetPlayback(); draw();
-  });
-  $('btn-reseed').addEventListener('click', () => {
-    S.seed = Math.floor(Math.random() * 10000);
-    $('seed').value = S.seed;
-    if (S.start === 'manual') { S.start = 'home'; $('start').value = 'home'; }
-    S.positions = null; run = null; resetPlayback(); simulate();
+    const v = parseInt(e.target.value, 10);
+    S.seed = Number.isFinite(v) ? Math.max(0, Math.min(10000, v)) : 0;
+    e.target.value = String(S.seed);
+    if (S.start === 'manual') return;
+    invalidateRun();
+    refreshStartPositions();
   });
 
-  $('law').addEventListener('change', (e) => { S.law = e.target.value; });
-  $('compute_rho').addEventListener('change', (e) => { S.compute_rho = e.target.checked; });
+  $('law').addEventListener('change', (e) => {
+    S.law = e.target.value;
+    invalidateRun();
+    draw();
+  });
+  $('compute_rho').addEventListener('change', (e) => {
+    S.compute_rho = e.target.checked;
+    invalidateRun();
+    draw();
+  });
 
   document.querySelectorAll('#show_vor_a,#show_vor_b,#show_paths,#show_centroids,#show_sensing,#show_home')
     .forEach((c) => c.addEventListener('change', draw));
@@ -650,6 +748,7 @@ function init() {
       if (d === undefined) return;
       S.center_a = [0.5 - d / 2, 0.5];
       S.center_b = [0.5 + d / 2, 0.5];
+      invalidateRun();
       refreshDensity(0); draw();
     });
   });
@@ -664,7 +763,7 @@ function init() {
     if (p.center_a) { S.center_a = p.center_a; S.center_b = p.center_b; }
     if (p.poi) S.poi = p.poi;
     syncFromState();
-    run = null; resetPlayback();
+    invalidateRun();
     refreshDensity(0);
     simulate();
   });
@@ -675,8 +774,10 @@ function syncFromState() {
   $('sigma_a').value = S.sigma_a; $('out-sigma_a').textContent = S.sigma_a.toFixed(3);
   $('sigma_b').value = S.sigma_b; $('out-sigma_b').textContent = S.sigma_b.toFixed(3);
   $('start').value = S.start;
+  $('out-weight_b').textContent = (1 - S.weight_a).toFixed(2);
   for (const id of ['n_a', 'n_b', 'n_ab']) $(`out-${id}`).textContent = S[id];
   syncFamilyUI();
+  syncStartUI();
 }
 
 let presetsById = {};
@@ -690,6 +791,7 @@ window.addEventListener('resize', () => {
 (async function main() {
   init();
   syncFamilyUI();
+  syncStartUI();
   fitCanvases();
   try {
     cfg = await api('/api/config');

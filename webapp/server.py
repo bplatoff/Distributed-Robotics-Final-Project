@@ -26,8 +26,10 @@ from capcov.style import CAP_COLORS
 from .adapters import (
     DensityRequest,
     SimRequest,
+    StartRequest,
     build_densities,
     home_base,
+    preview_start_positions,
     render_densities,
     run,
 )
@@ -76,6 +78,11 @@ def density(req: DensityRequest) -> dict[str, Any]:
         "png": render_densities(dens, grid, req.px),
         "bc": bhattacharyya(dens["A"], dens["B"], grid),
     }
+
+
+@app.post("/api/start")
+def start_positions(req: StartRequest) -> dict[str, Any]:
+    return {"positions": preview_start_positions(req)}
 
 
 @app.post("/api/simulate")

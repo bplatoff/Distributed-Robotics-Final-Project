@@ -158,6 +158,20 @@ def test_presets_load_and_describe_real_conditions():
     assert body["bc"] == pytest.approx(1.0, rel=1e-6)
 
 
+def test_start_preview_matches_initial_positions():
+    from capcov.simulate import initial_positions
+
+    for mode in ("home", "uniform"):
+        r = client.post("/api/start", json={
+            "n_a": 2, "n_b": 2, "n_ab": 2, "start": mode, "seed": 3,
+        })
+        assert r.status_code == 200, r.text
+        expected = np.clip(initial_positions(6, 3, mode), 0.0, 1.0)
+        assert np.asarray(r.json()["positions"]) == pytest.approx(expected, abs=1e-6)
+
+    assert client.post("/api/start", json={"start": "manual"}).status_code == 422
+
+
 def test_index_and_config_served():
     assert client.get("/").status_code == 200
     cfg = client.get("/api/config").json()

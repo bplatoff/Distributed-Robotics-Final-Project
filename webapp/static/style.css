@@ -96,14 +96,20 @@ main {
 .footnote { font-size: 10.5px; color: var(--ink-3); margin: 6px 0 0; line-height: 1.35; flex: 0 0 auto; }
 
 /* --- control panel -------------------------------------------------------- */
-/* Flow the controls into however many ~250px columns fit the remaining width. With
-   break-inside: avoid no fieldset is ever split across a column boundary, so the whole
-   panel fits without a scrollbar. */
+/* Explicit two-column Grid with Flex columns rather than CSS multi-column, so WebKit/
+   Safari cannot leak margin-bottom across column breaks or misalign the top boxes. */
 .panel {
-  columns: 250px; column-gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
   min-height: 0; overflow: visible;
 }
-.panel > .box { break-inside: avoid; -webkit-column-break-inside: avoid; margin-bottom: 10px; }
+.panel-col {
+  display: flex; flex-direction: column; gap: 10px;
+  min-width: 0;
+}
+@media (max-width: 1060px) { .panel { grid-template-columns: 1fr; } }
 /* Plain bordered boxes with the title *inside*, rather than <fieldset>/<legend>.
    A legend is painted through the block-start border, which puts the visible line at
    an offset the browser decides and the box geometry does not report -- so the canvas
@@ -204,6 +210,6 @@ button.info:hover, button.info[aria-expanded="true"] {
 .info-panel em { font-style: normal; font-family: ui-serif, Georgia, serif; }
 
 /* --- inapplicable controls ------------------------------------------------ */
-.row.is-disabled, .bc-presets.is-disabled { opacity: .40; }
-.row.is-disabled input, .bc-presets.is-disabled button { pointer-events: none; }
-.bc-presets.is-disabled button { cursor: default; }
+.row.is-disabled, .check.is-disabled, .bc-presets.is-disabled { opacity: .40; }
+.row.is-disabled input, .check.is-disabled input, .bc-presets.is-disabled button { pointer-events: none; }
+.check.is-disabled, .bc-presets.is-disabled button { cursor: default; }
