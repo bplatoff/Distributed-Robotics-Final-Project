@@ -43,3 +43,6 @@ paper/*.fls
 
 # macOS
 .DS_Store
+
+# Presentation decks (large binaries, kept out of version control)
+*.pptx
