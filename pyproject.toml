@@ -16,7 +16,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "httpx"]
+webapp = ["fastapi>=0.110", "uvicorn[standard]>=0.27"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

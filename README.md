@@ -79,6 +79,20 @@ cd paper && latexmk -pdf main.tex
 Experiments are resumable and deterministic in their seeds: re-running skips conditions
 already present in the result tables, and `--no-resume` forces a recompute.
 
+## Interactive simulator
+
+```bash
+python -m webapp          # -> http://127.0.0.1:8000
+```
+
+A locally hosted page for exploring the model: drag the density centres and the robots,
+set the team and controller, and watch the team settle with the Voronoi partitions drawn
+live. Densities are rendered by the same function that draws Figures 2 and 3, and the API
+is tested to reproduce `run_episode` exactly, so the app cannot become a second,
+diverging implementation. See `webapp/README.md`.
+
+Needs `fastapi` and `uvicorn`; everything else in the repo does not.
+
 ## Visualizing a run
 
 The static figures show where a team ends up; the animator shows how it gets there,

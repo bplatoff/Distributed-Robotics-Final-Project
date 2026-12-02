@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Capability Coverage Simulator</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <h1>Capability-Based Coverage Control</h1>
+
+    <div class="readouts" id="readouts">
+      <div class="ro" title="Bhattacharyya coefficient: density overlap, 0 = disjoint, 1 = identical"><span class="k">BC</span><span class="v" id="ro-bc">—</span></div>
+      <div class="ro" title="Total locational cost, w_A·H_A + w_B·H_B. Lower is better coverage."><span class="k">H</span><span class="v" id="ro-h">—</span></div>
+      <div class="ro" title="Locational cost for capability A alone"><span class="k">H<sub>A</sub></span><span class="v" id="ro-ha">—</span></div>
+      <div class="ro" title="Locational cost for capability B alone"><span class="k">H<sub>B</sub></span><span class="v" id="ro-hb">—</span></div>
+      <div class="ro" title="Coupling penalty: cost relative to dedicated single-capability robots. 1 = sharing cost nothing."><span class="k sym">&rho;</span><span class="v" id="ro-rho">—</span></div>
+      <div class="ro" title="Coupling penalty for capability A"><span class="k sym">&rho;<sub>A</sub></span><span class="v" id="ro-rhoa">—</span></div>
+      <div class="ro" title="Coupling penalty for capability B"><span class="k sym">&rho;<sub>B</sub></span><span class="v" id="ro-rhob">—</span></div>
+      <div class="ro" title="Fraction of density A within the sensing radius of a robot carrying A"><span class="k">cov A</span><span class="v" id="ro-cova">—</span></div>
+      <div class="ro" title="Fraction of density B within the sensing radius of a robot carrying B"><span class="k">cov B</span><span class="v" id="ro-covb">—</span></div>
+      <div class="ro" title="Iterations until every robot moved less than the tolerance"><span class="k">steps</span><span class="v" id="ro-steps">—</span></div>
+      <button id="btn-info" class="info" aria-expanded="false"
+              aria-controls="info-panel" title="What do these numbers mean?">i</button>
+
+      <div id="info-panel" class="info-panel" hidden>
+      <dl>
+        <dt>BC</dt>
+        <dd>Bhattacharyya coefficient, how much the two densities overlap:
+            0 when they share no area, 1 when they are identical. Computed on the
+            grid, not from the closed-form formula.</dd>
+        <dt>H</dt>
+        <dd>Total locational cost, <em>w<sub>A</sub>H<sub>A</sub> +
+            w<sub>B</sub>H<sub>B</sub></em>. Lower is better coverage.</dd>
+        <dt>H<sub>A</sub>, H<sub>B</sub></dt>
+        <dd>Per-capability cost: the squared distance from every point to the nearest
+            robot carrying that capability, weighted by that capability's density and
+            integrated over the environment.</dd>
+        <dt>&rho;</dt>
+        <dd>Coupling penalty &mdash; the headline metric. <em>H</em> divided by what
+            the same sensors achieve when each sits on its own single-capability robot,
+            starting from the same places. <strong>1 means sharing cost nothing;</strong>
+            1.5 means the team pays half again as much for co-locating its sensors.</dd>
+        <dt>&rho;<sub>A</sub>, &rho;<sub>B</sub></dt>
+        <dd>The same ratio per capability. A gap between them means the shared robots
+            favoured one capability over the other.</dd>
+        <dt>cov A, cov B</dt>
+        <dd>Covered mass fraction: the share of each density lying within the sensing
+            radius of a robot that carries it.</dd>
+        <dt>steps</dt>
+        <dd>Iterations until every robot moved less than the stopping tolerance.</dd>
+      </dl>
+      </div>
+    </div>
+
+
+  </header>
+
+  <main>
+    <section class="stage">
+      <div class="canvas-wrap">
+        <canvas id="stage" width="560" height="560"></canvas>
+        <div id="hint" class="hint">drag the density centres</div>
+      </div>
+
+      <div class="playback">
+        <button id="btn-run" class="primary">Run</button>
+        <button id="btn-play" disabled>▶</button>
+        <input type="range" id="frame" min="0" max="0" value="0" disabled>
+        <span class="frame-label" id="frame-label">—</span>
+      </div>
+
+      <div class="alloc" id="alloc">—</div>
+      <canvas id="costs" width="560" height="130"></canvas>
+      <p class="footnote">
+        Costs are integrated on the <span id="fn-grid">100×100</span> grid, as in the
+        paper. The Voronoi overlay draws exact polygons rather than the grid partition;
+        at this size the two differ by well under a pixel.
+      </p>
+    </section>
+
+    <aside class="panel">
+      <div class="panel-col">
+        <section class="box">
+          <h2 class="box-title">Preset</h2>
+          <select id="preset"><option value="">— paper conditions —</option></select>
+        </section>
+
+        <section class="box">
+          <h2 class="box-title">Densities</h2>
+          <label class="row"><span>Family</span>
+            <select id="family">
+              <option value="1">1 — two Gaussians</option>
+              <option value="2">2 — monitor &amp; search</option>
+            </select>
+          </label>
+          <label class="row slider"><span>σ<sub>A</sub></span>
+            <input type="range" id="sigma_a" min="0.02" max="0.30" step="0.005" value="0.10">
+            <output id="out-sigma_a">0.10</output>
+          </label>
+          <label class="row slider" id="row-sigma_b"><span>σ<sub>B</sub></span>
+            <input type="range" id="sigma_b" min="0.02" max="0.30" step="0.005" value="0.10">
+            <output id="out-sigma_b">0.10</output>
+          </label>
+          <div class="bc-presets" id="bc-presets">
+            <span>set BC</span>
+            <button data-bc="0.001">0</button>
+            <button data-bc="0.25">.25</button>
+            <button data-bc="0.5">.5</button>
+            <button data-bc="0.75">.75</button>
+            <button data-bc="1.0">1</button>
+          </div>
+          <p class="note" id="family2-note" hidden>
+            Family 2 uses one width: φ<sub>A</sub> is a Gaussian on the point of interest
+            and φ<sub>B</sub> is its inverse, a near-uniform sheet with a hole.
+          </p>
+        </section>
+
+        <section class="box">
+          <h2 class="box-title">Team</h2>
+          <label class="row stepper"><span>A-only</span>
+            <button data-step="-1" data-target="n_a">−</button>
+            <output id="out-n_a">0</output>
+            <button data-step="1" data-target="n_a">+</button>
+          </label>
+          <label class="row stepper"><span>B-only</span>
+            <button data-step="-1" data-target="n_b">−</button>
+            <output id="out-n_b">0</output>
+            <button data-step="1" data-target="n_b">+</button>
+          </label>
+          <label class="row stepper"><span>AB</span>
+            <button data-step="-1" data-target="n_ab">−</button>
+            <output id="out-n_ab">6</output>
+            <button data-step="1" data-target="n_ab">+</button>
+          </label>
+          <label class="row slider"><span>w<sub>A</sub></span>
+            <input type="range" id="weight_a" min="0" max="1" step="0.05" value="0.5">
+            <output id="out-weight_a">0.50</output>
+          </label>
+          <p class="note" id="weight-note">
+            w<sub>B</sub> = 1 − w<sub>A</sub> = <span id="out-weight_b">0.50</span>
+            (weights in H = w<sub>A</sub>H<sub>A</sub> + w<sub>B</sub>H<sub>B</sub>).
+          </p>
+        </section>
+
+        <section class="box">
+          <h2 class="box-title">Deployment</h2>
+          <label class="row"><span>Start</span>
+            <select id="start">
+              <option value="home">home base</option>
+              <option value="uniform">uniform random</option>
+              <option value="manual">placed by hand</option>
+            </select>
+          </label>
+          <label class="row"><span>Seed</span>
+            <input type="number" id="seed" min="0" max="9999" value="0">
+          </label>
+        </section>
+      </div>
+
+      <div class="panel-col">
+        <section class="box">
+          <h2 class="box-title">Show</h2>
+          <label class="check"><input type="checkbox" id="show_vor_a" checked> Voronoi A</label>
+          <label class="check"><input type="checkbox" id="show_vor_b" checked> Voronoi B</label>
+          <label class="check"><input type="checkbox" id="show_paths" checked> paths</label>
+          <label class="check"><input type="checkbox" id="show_centroids"> cell centroids</label>
+          <label class="check"><input type="checkbox" id="show_sensing"> sensing radius</label>
+          <label class="check" id="row-show_home"><input type="checkbox" id="show_home" checked> home base</label>
+        </section>
+
+        <section class="box">
+          <h2 class="box-title">Controller &amp; integration</h2>
+          <label class="row"><span>Law</span>
+            <select id="law">
+              <option value="centroid">centroid (monotone)</option>
+              <option value="gradient">raw gradient</option>
+            </select>
+          </label>
+          <label class="row slider"><span>grid</span>
+            <input type="range" id="grid_n" min="40" max="160" step="10" value="100">
+            <output id="out-grid_n">100</output>
+          </label>
+          <label class="row slider"><span>κ</span>
+            <input type="range" id="kappa" min="0.1" max="2" step="0.1" value="1">
+            <output id="out-kappa">1.0</output>
+          </label>
+          <label class="row slider"><span>max step</span>
+            <input type="range" id="max_step" min="0.002" max="0.05" step="0.002" value="0.01">
+            <output id="out-max_step">0.010</output>
+          </label>
+          <label class="row slider"><span>max iter</span>
+            <input type="range" id="max_iter" min="50" max="2000" step="50" value="600">
+            <output id="out-max_iter">600</output>
+          </label>
+          <label class="row slider"><span>sensing r</span>
+            <input type="range" id="sensing_radius" min="0.02" max="0.4" step="0.01" value="0.1">
+            <output id="out-sensing_radius">0.10</output>
+          </label>
+          <label class="check"><input type="checkbox" id="compute_rho" checked> compute ρ (runs the paired reference)</label>
+        </section>
+
+        <p class="status" id="status"></p>
+      </div>
+    </aside>
+  </main>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>

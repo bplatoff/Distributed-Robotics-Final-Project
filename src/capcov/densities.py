@@ -70,14 +70,36 @@ def normalize(phi: np.ndarray, grid: Grid) -> np.ndarray:
     return phi / mass
 
 
+def gaussian_pair(
+    grid: Grid,
+    center_a: tuple[float, float],
+    sigma_a: float,
+    center_b: tuple[float, float],
+    sigma_b: float | None = None,
+) -> dict[str, np.ndarray]:
+    """Two isotropic Gaussians at arbitrary centers, with independent widths.
+
+    The general form behind ``family1``. The experiments only ever need the symmetric,
+    equal-width case, but placing the centers freely is what lets them be dragged, and
+    independent widths matter for a reason the discussion records: E3 varies dispersion
+    *symmetrically*, which rescales the whole configuration and makes the coupling
+    penalty invariant almost by construction. Asymmetric widths are the case that
+    design cannot reach.
+
+    Args:
+        sigma_b: width of the second density; defaults to ``sigma_a``.
+    """
+    return {
+        "A": normalize(gaussian(grid, center_a, sigma_a), grid),
+        "B": normalize(
+            gaussian(grid, center_b, sigma_a if sigma_b is None else sigma_b), grid
+        ),
+    }
+
+
 def family1(grid: Grid, sigma: float, d: float) -> dict[str, np.ndarray]:
     """Two isotropic Gaussians separated by d, symmetric about the center of Q."""
-    ca = (0.5 - d / 2.0, 0.5)
-    cb = (0.5 + d / 2.0, 0.5)
-    return {
-        "A": normalize(gaussian(grid, ca, sigma), grid),
-        "B": normalize(gaussian(grid, cb, sigma), grid),
-    }
+    return gaussian_pair(grid, (0.5 - d / 2.0, 0.5), sigma, (0.5 + d / 2.0, 0.5), sigma)
 
 
 def family2(grid: Grid, sigma: float, poi: tuple[float, float] = (0.5, 0.5)) -> dict[str, np.ndarray]:

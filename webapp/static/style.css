@@ -1,0 +1,215 @@
+/* Colour roles mirror capcov.style so the app reads like the paper figures.
+   The two density hues are fetched from /api/config at start-up and applied as
+   custom properties, so they are never hard-coded in two places. */
+:root {
+  --surface: #ffffff;
+  --panel: #faf9f7;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --ink-3: #8a8980;
+  --line: #e4e3df;
+  --cap-a: #2a78d6;   /* overwritten from /api/config */
+  --cap-b: #eb6834;
+  --accent: #1c5cab;
+  font-synthesis-weight: none;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+
+/* The whole tool lives in one viewport: nothing below the fold, so the cost curve is
+   visible while the run animates. The canvas takes whatever height is left over after
+   the fixed furniture, and the control panel scrolls inside itself rather than
+   scrolling the page. */
+.app {
+  max-width: 1180px; margin: 0 auto; padding: 10px 16px 12px;
+  height: 100vh; display: flex; flex-direction: column; gap: 8px;
+}
+
+header { flex: 0 0 auto; position: relative; }
+header h1 {
+  font-size: 14px; font-weight: 600; margin: 0 0 8px;
+  letter-spacing: -0.01em;
+  display: flex; align-items: center; gap: 8px;
+}
+
+/* --- readouts strip ------------------------------------------------------- */
+.readouts {
+  display: flex; flex-wrap: nowrap; align-items: stretch; gap: 2px;
+  position: relative;                      /* anchors the info panel */
+  border: 1px solid var(--line); border-radius: 8px;
+  padding: 5px 5px 5px 5px; background: var(--panel);
+}
+.ro {
+  display: flex; flex-direction: column; align-items: center;
+  min-width: 0; flex: 1; padding: 2px 4px; cursor: help;
+}
+.ro:last-of-type { margin-right: 20px; }   /* room for the info button */
+.ro .k { font-size: 10px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
+/* Greek labels opt out of the uppercase transform: it turns rho into capital Rho,
+   which is indistinguishable from a Latin P. */
+.ro .k.sym { text-transform: none; font-size: 11px; }
+.ro .v { font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; }
+
+/* --- layout --------------------------------------------------------------- */
+main {
+  flex: 1 1 auto; min-height: 0;
+  display: grid; grid-template-columns: var(--stage-w) minmax(0, 1fr);
+  gap: 16px; align-items: start;
+}
+/* Vertical budget outside the square canvas: header, playback bar, allocation line,
+   cost panel and footnote. The canvas is square, so this caps its width too. */
+:root { --stage-w: clamp(260px, calc(100vh - 344px), 560px); }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+
+.stage { display: flex; flex-direction: column; min-height: 0; max-width: var(--stage-w); }
+.canvas-wrap { position: relative; }
+#stage {
+  width: var(--stage-w); height: var(--stage-w); display: block;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); touch-action: none; cursor: default;
+}
+.hint {
+  position: absolute; left: 10px; bottom: 10px;
+  font-size: 11px; color: var(--ink-3); pointer-events: none;
+  background: rgba(255,255,255,.82); padding: 2px 7px; border-radius: 5px;
+}
+
+/* --- playback ------------------------------------------------------------- */
+.playback { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; flex: 0 0 auto; }
+.playback input[type=range] { flex: 1; }
+.frame-label { font-variant-numeric: tabular-nums; color: var(--ink-2); min-width: 72px; text-align: right; font-size: 11px; }
+
+/* Prose now rather than a code-like string, so it wears the UI font. */
+.alloc {
+  font-size: 11.5px; color: var(--ink-2); margin: 4px 0 6px;
+  height: 2.7em; overflow: hidden; flex: 0 0 auto; line-height: 1.35; cursor: help;
+}
+#costs { width: 100%; height: 104px; display: block; border: 1px solid var(--line); border-radius: 8px; }
+
+.footnote { font-size: 10.5px; color: var(--ink-3); margin: 6px 0 0; line-height: 1.35; flex: 0 0 auto; }
+
+/* --- control panel -------------------------------------------------------- */
+/* Explicit two-column Grid with Flex columns rather than CSS multi-column, so WebKit/
+   Safari cannot leak margin-bottom across column breaks or misalign the top boxes. */
+.panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+  min-height: 0; overflow: visible;
+}
+.panel-col {
+  display: flex; flex-direction: column; gap: 10px;
+  min-width: 0;
+}
+@media (max-width: 1060px) { .panel { grid-template-columns: 1fr; } }
+/* Plain bordered boxes with the title *inside*, rather than <fieldset>/<legend>.
+   A legend is painted through the block-start border, which puts the visible line at
+   an offset the browser decides and the box geometry does not report -- so the canvas
+   and the panels could not be lined up reliably. With the title inside, every box's
+   top line is exactly its box top, the same as the canvas, and alignment is free. */
+.box {
+  border: 1px solid var(--line); border-radius: 8px;
+  padding: 9px 12px 10px; margin: 0; background: var(--panel);
+}
+.box-title {
+  font-size: 11px; font-weight: 600; color: var(--ink-2);
+  text-transform: uppercase; letter-spacing: .05em;
+  margin: 0 0 7px;
+}
+
+.row { display: flex; align-items: center; gap: 8px; margin: 7px 0; }
+.row > span:first-child { flex: 0 0 62px; color: var(--ink-2); }
+.row select, .row input[type=number] {
+  flex: 1; min-width: 0; padding: 3px 5px;
+  border: 1px solid var(--line); border-radius: 5px; background: #fff;
+  font: inherit; color: inherit;
+}
+.row.slider input[type=range] { flex: 1; min-width: 0; }
+.row output {
+  flex: 0 0 42px; text-align: right;
+  font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 12px;
+}
+
+.row.stepper button {
+  width: 24px; height: 22px; border: 1px solid var(--line);
+  background: #fff; border-radius: 5px; cursor: pointer;
+  font: inherit; color: var(--ink-2);
+}
+.row.stepper button:hover { border-color: var(--ink-3); }
+.row.stepper output { flex: 0 0 26px; text-align: center; font-weight: 600; color: var(--ink); }
+
+.check { display: flex; align-items: center; gap: 7px; margin: 5px 0; color: var(--ink-2); cursor: pointer; }
+
+.bc-presets { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
+.bc-presets span { font-size: 11px; color: var(--ink-3); margin-right: 2px; }
+.bc-presets button {
+  flex: 1; padding: 3px 0; border: 1px solid var(--line); background: #fff;
+  border-radius: 5px; cursor: pointer; font: inherit; font-size: 11px; color: var(--ink-2);
+}
+.bc-presets button:hover { border-color: var(--accent); color: var(--accent); }
+
+button.primary {
+  background: var(--accent); color: #fff; border: 1px solid var(--accent);
+  padding: 5px 16px; border-radius: 6px; cursor: pointer; font: inherit; font-weight: 600;
+}
+button.primary:disabled { opacity: .5; cursor: progress; }
+button.wide { width: 100%; padding: 5px; margin-top: 6px; }
+#btn-play { width: 32px; padding: 5px 0; }
+button:not(.primary) {
+  border: 1px solid var(--line); background: #fff; border-radius: 6px;
+  cursor: pointer; font: inherit; color: var(--ink-2);
+}
+button:disabled { opacity: .45; cursor: default; }
+
+.note { font-size: 11px; color: var(--ink-3); margin: 8px 0 0; line-height: 1.4; }
+.status { font-size: 11px; color: var(--ink-3); min-height: 15px; margin: 0; }
+.status.error { color: #b3261e; }
+
+/* --- info panel ----------------------------------------------------------- */
+/* The button lives at the right end of the banner and stays above the panel, so when
+   the panel opens anchored to the same corner the button reads as sitting in the
+   panel's top-right corner. */
+button.info {
+  position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+  z-index: 40;
+  width: 20px; height: 20px; flex: 0 0 auto;
+  border-radius: 50%; border: 1px solid var(--ink-3);
+  background: #fff; color: var(--ink-2);
+  font: 600 11px/1 ui-serif, Georgia, serif; font-style: italic;
+  cursor: pointer; padding: 0;
+}
+button.info:hover, button.info[aria-expanded="true"] {
+  border-color: var(--accent); color: var(--accent); background: #f2f6fd;
+}
+
+/* Flush with the banner's top and right edges. The containing block is the banner's
+   padding box, which is inset from its border box by the 1px border only -- not by the
+   padding -- so -1px is what lines the two up. Overlaid rather than inserted: pushing
+   the layout down would put the cost panel back below the fold. */
+.info-panel {
+  position: absolute; z-index: 30;
+  top: -1px; right: -1px; width: min(780px, calc(100vw - 48px));
+  text-align: left; cursor: default;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: #fff; padding: 14px 18px;
+  max-height: 78vh; overflow-y: auto;
+  box-shadow: 0 8px 28px rgba(11, 11, 11, .16);
+}
+.info-panel dl > dd:first-of-type, .info-panel dl > dt:first-of-type { padding-top: 2px; }
+.info-panel dl { margin: 0; display: grid; grid-template-columns: 92px 1fr; gap: 4px 12px; }
+.info-panel dt { font-weight: 600; color: var(--ink); text-align: right; }
+.info-panel dd { margin: 0; color: var(--ink-2); line-height: 1.45; }
+.info-panel em { font-style: normal; font-family: ui-serif, Georgia, serif; }
+
+/* --- inapplicable controls ------------------------------------------------ */
+.row.is-disabled, .check.is-disabled, .bc-presets.is-disabled { opacity: .40; }
+.row.is-disabled input, .check.is-disabled input, .bc-presets.is-disabled button { pointer-events: none; }
+.check.is-disabled, .bc-presets.is-disabled button { cursor: default; }

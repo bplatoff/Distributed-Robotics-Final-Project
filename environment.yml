@@ -9,3 +9,6 @@ dependencies:
   - pandas
   - tqdm
   - pytest
+  - fastapi
+  - uvicorn
+  - httpx
