@@ -65,6 +65,17 @@ def test_simulate_matches_run_episode_exactly():
     assert np.asarray(body["trajectory"][-1]) == pytest.approx(res.positions, abs=1e-6)
 
 
+def test_centroid_trajectory_aligns_with_trajectory():
+    """One centroid frame per position frame, ending on the final partition."""
+    body = post("/api/simulate", n_a=2, n_b=2, n_ab=2)
+    frames = len(body["trajectory"])
+    for k, series in body["centroid_trajectory"].items():
+        assert len(series) == frames
+        assert len(series[0]) == len(body["carriers"][k])
+        assert np.asarray(series[-1]) == pytest.approx(
+            np.asarray(body["centroids"][k]), abs=1e-4)
+
+
 def test_density_bc_matches_capcov():
     from capcov.densities import bhattacharyya, gaussian_pair
     from capcov.grid import Grid

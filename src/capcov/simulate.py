@@ -93,6 +93,11 @@ def run_episode(
     traj: list[np.ndarray] = [positions.copy()] if params.record_trajectory else []
 
     parts = partition_all(grid, densities, team, positions)
+    # Cell centroids per capability, one entry per recorded trajectory frame, so a
+    # viewer can show where each robot is being pulled at every step.
+    cent_traj: dict[str, list[np.ndarray]] = (
+        {k: [parts[k].centroid.copy()] for k in active} if params.record_trajectory else {}
+    )
     converged = False
     step = 0
 
@@ -111,6 +116,8 @@ def run_episode(
         parts = partition_all(grid, densities, team, positions)
         if params.record_trajectory:
             traj.append(positions.copy())
+            for k in active:
+                cent_traj[k].append(parts[k].centroid.copy())
 
         if moved < params.tol:
             converged = True
@@ -129,4 +136,8 @@ def run_episode(
         steps=step,
         converged=converged,
         trajectory=np.asarray(traj) if params.record_trajectory else None,
+        extras=(
+            {"centroid_trajectory": {k: np.asarray(v) for k, v in cent_traj.items()}}
+            if params.record_trajectory else {}
+        ),
     )

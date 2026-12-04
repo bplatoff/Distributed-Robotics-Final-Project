@@ -234,18 +234,46 @@ function draw() {
     ctx.restore();
   }
 
-  // cell centroids of the settled configuration
-  if (run && $('show_centroids').checked && frame === run.trajectory.length - 1) {
-    ctx.save();
+  // cell centroids at the current frame: where each robot is being pulled. A thin line
+  // joins each carrier to its centroid, so an AB robot shows one line per capability.
+  // With paths on, each centroid's own path up to this frame is drawn as well.
+  if (run && $('show_centroids').checked) {
+    const ct = run.centroid_trajectory || {};
+    const f = Math.min(frame, run.trajectory.length - 1);
     for (const cap of ['A', 'B']) {
-      const cs = run.centroids[cap]; if (!cs) continue;
+      const series = ct[cap];
+      const carriers = run.carriers[cap];
+      if (!series || !carriers) continue;
+      const cs = series[Math.min(f, series.length - 1)];
+      ctx.save();
+      ctx.strokeStyle = cfg.colors[cap];
       ctx.fillStyle = cfg.colors[cap];
+      if ($('show_paths').checked && f > 0) {
+        ctx.globalAlpha = 0.35; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
+        cs.forEach((_, j) => {
+          ctx.beginPath();
+          for (let t = 0; t <= f; t++) {
+            const [x, y] = toPx(series[t][j]);
+            t ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+          }
+          ctx.stroke();
+        });
+        ctx.setLineDash([]);
+      }
+      ctx.globalAlpha = 0.7; ctx.lineWidth = 1;
+      cs.forEach((c, j) => {
+        const [cx, cy] = toPx(c);
+        const [rx, ry] = toPx(pos[carriers[j]]);
+        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(cx, cy); ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
       cs.forEach((c) => {
         const [x, y] = toPx(c);
-        ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 2 * Math.PI); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, 3, 0, 2 * Math.PI); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
       });
+      ctx.restore();
     }
-    ctx.restore();
   }
 
   // robots, largest marker first so co-located ones stay visible

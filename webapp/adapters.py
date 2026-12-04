@@ -192,6 +192,10 @@ def run(req: SimRequest) -> dict[str, Any]:
         "cost_history": {k: res.cost_history[k].round(8).tolist() for k in active},
         "total_history": res.total_history.round(8).tolist(),
         "centroids": {k: res.parts[k].centroid.round(6).tolist() for k in active},
+        # (frames, n_carriers, 2) per capability, aligned with "trajectory".
+        "centroid_trajectory": {
+            k: res.extras["centroid_trajectory"][k].round(5).tolist() for k in active
+        },
         "steps": int(res.steps),
         "converged": bool(res.converged),
         "monotone": bool((np.diff(res.total_history) <= 1e-12).all()),
