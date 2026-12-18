@@ -239,8 +239,13 @@ def figure6(df: pd.DataFrame) -> Path:
     # A shared y axis leaves the right panel without tick labels, so the two plots
     # would otherwise butt together with nothing between them.
     for ax, (exp, order, title) in zip(axes, panels):
-        sub = df[(df.experiment == exp) & (df.controller == "joint")]
+        # Panel (a) also carries the E1F refinement over BC in [0.80, 0.99], which is
+        # where the crossover and ten-percent thresholds quoted in the text are read.
+        exps = ("E1", "E1F") if exp == "E1" else (exp,)
+        sub = df[df.experiment.isin(exps) & (df.controller == "joint")]
         ref = sub[sub.team == "6+6+0"].groupby("bc_target").H.mean()
+        if exp == "E1":
+            ax.axhline(1.10, color=INK_SECONDARY, lw=0.6, ls="--", zorder=1)
         for color, team in zip(ramp(len(order)), order):
             g = sub[sub.team == team].copy()
             g["norm"] = g.H / g.bc_target.map(ref)

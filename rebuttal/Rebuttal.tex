@@ -1,0 +1,368 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{mathptmx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\newenvironment{resp}{\par\color{blue!70!black}}{\par}
+\newenvironment{quoted}{\begin{quote}\color{blue!70!black}\small}{\end{quote}}
+
+\begin{document}
+\begin{center}
+{\large\bfseries Rebuttal}\\[4pt]
+Capability-Based Coverage Control for Heterogeneous Multi-Robot Teams: How Capability
+Sharing and Density Overlap Shape Coverage
+\end{center}
+
+Thank you to both reviewers for reading the manuscript and for the detailed comments. Your
+points about claims going further than the data, and about testing the allocation mechanism
+directly, made the paper stronger. Based on these suggestions I made the following major
+changes:
+\begin{itemize}[nosep]
+  \item Tested the allocation mechanism directly: split the joint runs into balanced and
+    unbalanced, and added a warm-start experiment (E8) that starts the joint controller from
+    the allocate-then-cover baseline's final configuration. Both are summarized in a new
+    Table I, with paired statistics.
+  \item Corrected the fixed robot count claim, which does not hold at BC $\approx 0$, and the
+    nested case wording, adding absolute coverage numbers in a new Table II.
+  \item Reported the dispersion result with paired statistics, and added the E1F points to
+    the overlap figure (now Fig.~5a).
+  \item Ran the random-start check (E6) at all five overlap levels and added a grid
+    resolution check at $150 \times 150$, including the most concentrated densities.
+  \item Added a discussion of co-located robots and minimum separation to the limitations.
+  \item Reformatted the paper to the required 12 pt Times, one column, 1 inch margins, and
+    cut it to 10 pages.
+\end{itemize}
+Further details are below, with my responses in blue. Section, figure and table numbers
+refer to the revised manuscript.
+
+\bigskip
+{\large\bfseries Review 1:}
+
+
+\textbf{Summary}
+
+The author runs Voronoi coverage control with two sensing capabilities and one partition
+per capability. A dual-sensor robot owns a cell in each partition and moves toward the
+mass-weighted average of its two centroids. The study measures how much coverage is lost
+when sensors are co-located on dual-sensor robots instead of carried by separate robots,
+as a function of how much the two densities overlap (Bhattacharyya coefficient, BC). There
+are three main findings. Co-location costs up to 1.87x at zero overlap under a fixed sensor
+budget. Shared robots commit to one density rather than compromising, sometimes unevenly,
+so a simple allocate-then-cover baseline wins at low overlap. BC predicts the penalty within
+one density family but not across families.
+
+This is a nearly complete, carefully designed and well-argued draft, and I enjoyed reading
+it. My main concerns are: (1) a few claims go further than the paper's own data; (2) length
+relative to the handout's format.
+
+\textbf{Strengths}
+
++ (Project definition / motivation) The problem, scope and four research questions are
+crisp, and the conclusion answers Q1-Q4 one by one. The disaster-site example (camera vs.\
+gas sensor, needed in different places) makes it immediately clear why per-capability
+coverage matters.
+
++ (Methodology) The argument in III-C/III-D is clean and correct. Every cell in partition k
+uses the same density, so the boundary terms cancel as in Cortes et al. The fixed-partition
+argument then gives monotone descent for any gain in (0,1] and any step clip. E0 confirms
+this: cost decreased at every step of every run.
+
++ (Methodology) The experimental design is excellent: seeds are paired across conditions;
+a paired homogeneous reference makes the coupling penalty a meaningful ratio; two budgets
+answer two different design questions; checks that are exact by construction are reported;
+there is a random-start robustness check and a simple baseline.
+
++ (Results) Unexpected results are reported openly, with mechanisms rather than hidden: the
+baseline beating the joint controller at low overlap, and BC failing to carry over to the
+monitor/search family. The self-critique of the dispersion result is the kind of analysis
+that makes the other results more believable.
+
++ (Results) The allocation mechanism, in which shared robots commit to one density rather
+than compromise, is a real insight. It is supported by the compromise-distance numbers and
+is visible in Fig.~5. The bimodal finding at BC = 1 (pairs formed vs.\ penalty, r = -0.92)
+is a nice use of the data.
+
++ (Clarity) The figures are high quality, consistent across the paper and have
+self-contained captions. Table II makes the work reproducible.
+
+\begin{resp}
+Thank you for these positive comments. To meet the page limit, Table II (parameters) is now
+folded into the text of Section IV-A, with every parameter value still given.
+\end{resp}
+
+\textbf{Weaknesses / Questions}
+
+- (Results) The claims about the fixed-robot-count sweep go further than the data. V-C says
+upgrading robots ``lowers cost at every overlap level'', and VI-A says ``there is no
+configuration in which the upgrade costs anything''. At BC $\sim$ 0, however, Table III gives
+H = 0.0043 / 0.0043 / 0.0042 for 4+4+4 / 2+2+8 / 0+0+12, against 0.0041 for 6+6+0, and
+Fig.~6b shows the upgraded teams slightly above 1. [...] It just needs to be stated instead
+of ``always helps''.
+
+\begin{resp}
+You are right. At BC $\approx$ 0 the upgraded teams are 0.7 to 2.8 percent worse than
+6+6+0, in 8 or 9 of the 10 seeds. I corrected both claims and tied the loss to the
+allocation mechanism as you suggested. The new text in Section V-B reads:
+\end{resp}
+\begin{quoted}
+Under a fixed robot count (Fig.~5b), upgrading robots to carry a second sensor lowers cost
+at every overlap from BC = 0.25 up, most when the densities coincide [...]. At
+BC $\approx$ 0, however, the upgraded teams are 0.7 to 2.8 percent \emph{worse} than
+6+6+0, in 8 or 9 of 10 seeds. An extra sensor cannot hurt at the global optimum, but the
+descent can settle into an unbalanced allocation that is worse than the disjoint team; this
+is the same mechanism as above.
+\end{quoted}
+\begin{resp}
+Section VI now says a second sensor ``gives nothing (in practice a small loss) when the
+densities are disjoint.''
+\end{resp}
+
+- (Methodology) Test the mechanism directly. The baseline's win at BC $\sim$ 0 is explained
+by unbalanced allocations in 37\% of runs. Two cheap checks would make this convincing:
+(a) Split the joint runs at BC $\sim$ 0 into balanced and unbalanced, and compare each group
+with the baseline. Balanced joint runs should match or beat it. (b) Warm-start the joint
+controller from the baseline's balanced final configuration, and see whether it then beats
+the baseline at every overlap. [...] Please also state what the 37\% is out of [...], give
+the rate for each team, and report the imbalance rate under random starts (E6).
+
+\begin{resp}
+Thank you, this was the most useful comment. I ran both checks and they confirm the
+mechanism. (a) Balanced joint runs are within 0.007 of the baseline on average and beat it
+in 12 of 19 seeds; all of the deficit comes from the 11 unbalanced runs, which trail by
+0.10. (b) Warm-starting the joint controller from the baseline's final configuration (new
+experiment E8) matches the baseline to within 0.001 at BC $\approx$ 0 and beats it in every
+seed at every higher overlap. One thing I did not expect: at BC = 1 the warm start is
+slightly worse than the cold start (1.057 against 1.000 for 0+0+6), because the baseline's
+two half-teams stack on one density. The 37\% is 11 of 30 runs (3/10, 5/10 and 3/10 for
+4+4+2, 2+2+4 and 0+0+6), and under random starts it rises to 14 of 30. These are all in
+Section V-A and the new Table I:
+\end{resp}
+\begin{center}\color{blue!70!black}\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Team & Joint (all) & Joint, balanced & Joint, unbalanced & Baseline & Warm start & Baseline wins \\
+\midrule
+4+4+2 & 1.188 & 1.176 ($n$=7) & 1.215 ($n$=3) & 1.168 & 1.168 & 6/10 \\
+2+2+4 & 1.456 & 1.418 ($n$=5) & 1.495 ($n$=5) & 1.418 & 1.418 & 8/10 \\
+0+0+6 & 1.870 & 1.814 ($n$=7) & 2.001 ($n$=3) & 1.807 & 1.806 & 4/10 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+- (Results) Small differences need statistical support. At BC $\sim$ 0 the joint-vs-baseline
+margins (0.020, 0.038, 0.063) are about one standard deviation of the joint controller
+(0.021--0.095). Because the seeds are paired, a paired comparison would show whether
+``outperforms at every shared team level'' holds [...]. The same applies to the dispersion
+result (0.029 vs.\ a standard deviation of 0.017).
+
+\begin{resp}
+I added paired $t$-tests and seed counts. The baseline is better on average for all three
+teams at BC $\approx$ 0, but it is only significant for two of them ($p$ = 0.015 and 0.014;
+$p$ = 0.056 for 0+0+6, where the baseline wins in only 4 of 10 seeds and the mean is driven
+by the 3 unbalanced runs). I changed ``outperforms at every shared team level'' to say
+exactly this. From BC = 0.25 up the joint controller wins in every seed ($p < 10^{-4}$).
+
+For dispersion, the paired test changed my answer more than I expected. With paired
+Friedman tests some differences across $\sigma$ are statistically detectable, and the
+largest spread over all shared teams is 0.05, not the 0.029 I had reported for 0+0+6 alone.
+The differences have no consistent direction, so the conclusion still holds, but I now state
+it honestly. Section V-C reads:
+\end{resp}
+\begin{quoted}
+With BC fixed at 0.25 or 0.75, changing $\sigma$ from 0.05 to 0.15 moves the mean penalty of
+any shared team by at most 0.05. Because the seeds are paired, some of these differences are
+statistically detectable (Friedman test $p < 0.05$ in three of the six shared-team cases),
+but they have no consistent direction across teams or overlap levels and are more than an
+order of magnitude smaller than the effect of overlap itself (0.87 across the BC range for
+0+0+6). Within family 1, overlap alone predicts the effect of sharing to within a few
+percent.
+\end{quoted}
+
+- (Results) Nested case: ``parity'' vs.\ ``covered comparably''. [...] Normalized parity means
+B's carriers are used as efficiently as A's; it does not mean B is covered as well. Fig.~9
+suggests $H_B$ is still roughly twice $H_A$ at 4 AB robots. Please give the absolute
+comparison ($H_B$ / $H_A$, or covered mass) next to the design rule ``roughly a third of the
+team''.
+
+\begin{resp}
+Agreed. At 4 AB robots $H_B$ is 2.5 times $H_A$ and B's covered mass is 0.80 against 0.97 for
+A; even at 8 AB robots $H_B$ is 1.5 times $H_A$. I replaced Fig.~9 with a table that gives
+both the penalties and the absolute numbers (new Table II), and corrected the text in
+Sections V-D, VI and VII. Section V-D now reads:
+\end{resp}
+\begin{quoted}
+Measured by coupling penalty, B reaches parity with A at four AB robots. Parity in $\rho$
+means B's carriers are used as efficiently as A's, not that B is covered as well: even with
+eight AB robots $\mathcal{H}_B$ is 1.5 times $\mathcal{H}_A$, because B simply has fewer
+carriers.
+\end{quoted}
+\begin{resp}
+The design rule in Section VI now says covering both capabilities equally well ``needs more
+carriers than parity in $\rho$ suggests.''
+\end{resp}
+
+- (Results) E1F data are not shown. Two headline numbers come from E1F: rho = 1.018 at
+BC = 0.99, and ``within ten percent for BC $\geq$ 0.90'', which is in the abstract. Neither
+appears in any figure or table. Adding the E1F points to Fig.~6a, or as a small inset, would
+support these claims.
+
+\begin{resp}
+Good point. The E1F points over BC $\in$ [0.80, 0.99] are now plotted in the overlap figure
+(now Fig.~5a), with a dashed line at 10 percent above the disjoint team, so both numbers can
+be read off the figure.
+\end{resp}
+
+- (Format) The project asks for an 8-10 page report in 12 pt Times New Roman with 1-inch
+margins. This draft is 12 pages in two-column 10 pt format, so it appears it would run past
+the page limit once put into the required format.
+
+\begin{resp}
+Thank you for catching this. The paper is now in the required format (12 pt Times, single
+spaced, one column, 1 inch margins) and is 10 pages including figures and references. To get
+there I removed the full results table (old Table III), the family 2 density figure, the
+penalty heatmaps (which repeated Fig.~6), and the dispersion figure, replaced the nested
+figure with Table II, folded the team and parameter tables into the text, and condensed the
+writing throughout.
+\end{resp}
+
+\textbf{Minor comments}
+
+* Abstract: ``coupling penalty of 1.87'' has not been defined at that point. ``1.87 times the
+cost of the same sensors on separate robots'' would be clearer. Also add ``at BC $\sim$ 0''
+after ``unbalanced in 37\% of deployments''.
+
+* Q3 asks an either/or question (``tight or spread-out?''), but the conclusion answers
+``no''; ``neither'' would read better.
+
+* E6: the standard deviation of the 0+0+6 penalty rises from 0.095 to 0.249 with random
+starts. This deserves a sentence, since ``every conclusion intact'' refers to means.
+
+* Spelling mixes British and American forms (``neighbours'', ``centre'' vs.\
+``normalized''), and both ``colocated'' and ``co-located'' appear.
+
+\begin{resp}
+Thanks for your careful reading of the manuscript. I made all of these changes. The abstract
+now says ``six dual-sensor robots incur 1.87 times the cost of the same sensors on twelve
+separate robots'' and ``unbalanced in 37\% of deployments at BC $\approx$ 0''. Q3 is
+answered with ``neither''. The paper now uses American spelling and ``co-located''
+throughout. For E6 I added the explanation to Section V-E:
+\end{resp}
+\begin{quoted}
+At BC $\approx$ 0 the fully shared team's penalty rises from 1.87 to 1.97 and its standard
+deviation from 0.095 to 0.249, because random starts produce unbalanced allocations more
+often (14 of 30 shared-team runs against 11 of 30). The means are robust to deployment; the
+spread at low overlap is not.
+\end{quoted}
+
+
+\newpage
+{\large\bfseries Review 2:}
+
+
+This project investigates the effects of sharing sensor capabilities between robots in a
+heterogeneous multi-robot team. The author implements a coverage controller using a separate
+Voronoi partition for each capability and evaluates how the cost of sharing capabilities
+varies with the overlap of each of their importance densities.
+
+\textbf{Strengths:}
+
+- The problem and its motivation are clearly explained, especially the tradeoff between the
+number of robots and the number of sensors per robot.
+
+- The methodology is explained procedurally and clearly, and the differences between the
+novel work and prior work/baselines is clearly laid out.
+
+- The experiments are thorough. I particularly liked the comparison with the
+allocate-then-cover baseline and the investigation of whether the results generalize to
+different density distributions.
+
+- The visualizations are clean-looking and effectively communicate the necessary
+information.
+
+- The paper is well written and communicates clearly.
+
+\begin{resp}
+Thank you for these positive comments.
+\end{resp}
+
+\textbf{Weaknesses/Future Work:}
+
+- Given the detected sensitivity to local minima, it would be interesting to initialize the
+joint controller using the final configuration of the allocate-then-cover baseline to see
+how much of the penalty can be attributed to poor allocation.
+
+\begin{resp}
+Thank you, this was a great suggestion and Reviewer 1 asked for the same test. I added it as
+experiment E8 for the three shared teams at every overlap level. It shows that the whole low
+overlap deficit comes from poor allocation: warm-started from a balanced allocation, the
+joint controller matches the baseline at BC $\approx$ 0 and beats it in every seed at every
+higher overlap. It also improves on the normal (cold) start at intermediate overlap. The one
+surprise was at BC = 1, where the warm start is slightly worse than the cold start because
+the baseline's two half-teams stack on top of each other. The new text in Section V-A reads:
+\end{resp}
+\begin{quoted}
+Warm-starting the joint controller from the baseline's final configuration (E8) matches the
+baseline to within 0.001 at BC $\approx$ 0 and beats it in every seed at every higher
+overlap, also improving on the cold start at intermediate overlap (1.165 against 1.197 for
+2+2+4 at BC = 0.5). At BC = 1 it is slightly worse than the cold start (1.057 against 1.000
+for 0+0+6), because the baseline's two half-teams stack on one density and descent does not
+undo that.
+\end{quoted}
+
+- Some of the optimal configurations involve multiple robots occupying the same position. It
+would be useful to discuss how collision avoidance or a minimum separation between robots
+would affect these results, especially at high density overlap.
+
+\begin{resp}
+This is an interesting question. Adding collision avoidance to the controller is outside the
+scope of this project, since it changes the cost function and the convergence argument, but
+the effect can be predicted. The stacked configurations are the A-only and B-only pairs at
+BC = 1, where one robot of each type sits on the same point so that both capabilities see
+the same layout and $\rho = 1$. With a minimum separation each pair would sit side by side
+instead, so each capability's cells would be slightly off center and mixed teams would pay a
+small penalty at high overlap. Fully shared teams are not affected, since their robots never
+need to stack. I added this to the limitations in Section VI:
+\end{resp}
+\begin{quoted}
+Robots are points, and several optima stack two robots on one spot (the A-only and B-only
+pairs at BC = 1); with a minimum separation they would sit side by side and mixed teams would
+pay slightly more at high overlap.
+\end{quoted}
+
+- The sensitivity to initial robot positions is only evaluated at the two extreme ranges for
+density overlap. It would be interesting to see whether different initial configurations
+also affect performance at more intermediate overlap levels.
+
+\begin{resp}
+Good point. I ran E6 at the three intermediate overlap levels as well, so it now covers all
+five. Random starts change the mean penalty by at most 0.03 at the intermediate levels and
+do not change any of the orderings. Section V-E now reads:
+\end{resp}
+\begin{quoted}
+Random starts in place of the home base change the mean penalty by at most 0.03 at the
+three intermediate overlaps and leave every ordering unchanged.
+\end{quoted}
+
+- The simulations use a fixed grid resolution of 100 $\times$ 100. It would be helpful to
+verify that the results are not significantly affected by the discretized positioning,
+especially for the more concentrated density distributions.
+
+\begin{resp}
+I reran six E1 conditions at $\sigma = 0.10$, and four E3 conditions at the most concentrated
+width $\sigma = 0.05$, on a $150 \times 150$ grid. The coupling penalty changed by at most
+0.024 compared to the $100 \times 100$ grid, which is about one run-to-run standard
+deviation, and the number of unbalanced allocations was about the same. Robot positions are
+continuous in the simulation, only the integrals are computed on the grid, so the grid only
+affects how accurately cell masses and centroids are computed. I added this to the start of
+Section V:
+\end{resp}
+\begin{quoted}
+Repeating six E1 conditions, and four E3 conditions at the tightest width $\sigma = 0.05$,
+on a $150 \times 150$ grid changed $\rho$ by at most 0.024, so the discretization does not
+drive the results.
+\end{quoted}
+
+\end{document}
